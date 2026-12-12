@@ -105,7 +105,15 @@ fi
 # Range mode
 git rev-parse -q --verify "$head_ref^{commit}" >/dev/null || die "head '$head_ref' is not a commit"
 
+# A base that is not in this checkout (after a force-push the old tip is gone) is not an error:
+# fall back to checking every commit reachable from head, which is stricter, never looser.
+if [ -n "$base" ] && [ "$base" != 0000000000000000000000000000000000000000 ] && ! git rev-parse -q --verify "$base^{commit}" >/dev/null 2>&1; then
+  echo "wish-lock-check: base '$base' is not in this checkout (force-push?); checking the full history instead." >&2
+  base="__none__"
+fi
+
 case "$base" in
+  __none__) base="" ;;
   ""|0000000000000000000000000000000000000000)
     base=""
     for ref in @{upstream} origin/HEAD origin/main origin/master main master; do
