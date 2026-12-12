@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en" data-motion="on">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>wish — wish programming for coding agents</title>
+    <meta
+      name="description"
+      content="Wish is a kit for coding agents. Type /wish and an ambitious goal. The agent measures first, locks a proof it cannot edit, and loops until the target is hit."
+    />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#fafafa" />
+    <link rel="canonical" href="https://wish.primitive8.cc/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wish" />
+    <meta property="og:url" content="https://wish.primitive8.cc/" />
+    <meta property="og:title" content="wish — wish programming for coding agents" />
+    <meta
+      property="og:description"
+      content="Type /wish and an ambitious goal. Your coding agent measures first, locks a proof it cannot edit, and loops until the target is hit."
+    />
+    <meta property="og:image" content="https://wish.primitive8.cc/og.png?v=2" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="wish in 3D isometric line art with clouds on white" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="wish — wish programming for coding agents" />
+    <meta
+      name="twitter:description"
+      content="Type /wish and an ambitious goal. Your coding agent measures first, locks a proof it cannot edit, and loops until the target is hit."
+    />
+    <meta name="twitter:image" content="https://wish.primitive8.cc/og.png?v=2" />
+    <link rel="icon" type="image/svg+xml" href="/icon-p8.svg" sizes="any" />
+    <link rel="icon" type="image/png" href="/icon-p8-32.png" sizes="32x32" />
+    <link rel="icon" type="image/png" href="/icon-p8-16.png" sizes="16x16" />
+    <link rel="icon" type="image/x-icon" href="/icon-p8.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-p8.png" sizes="180x180" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="menubar" id="top">
+      <a class="brand" href="#what" aria-label="wish, back to the top"><b>wish</b></a>
+      <nav class="menu" aria-label="Site">
+        <a href="#why">Why</a>
+        <a href="#install">Install</a>
+        <a href="#agents-docs">Agents</a>
+        <a href="#credits">Credits</a>
+        <a href="https://github.com/max-pantom/wish-kit" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+      <div class="prefs" role="group" aria-label="Actions and display settings">
+        <button type="button" class="menu-btn mono" id="copy-agents-top" title="Copy this page as Markdown for coding agents">Copy for agents</button>
+        <label class="chk"><input type="checkbox" id="pref-motion" /><span class="box" aria-hidden="true"></span>Reduce motion</label>
+        <button type="button" class="menu-btn mono" id="pref-font" aria-pressed="false" title="Switch site font between Geist and Paper Mono">Paper Mono</button>
+        <button type="button" class="menu-btn" id="pref-text" aria-label="Text size: normal. Activate to change.">Aa</button>
+      </div>
+    </header>
+
+    <nav class="toc" id="toc" aria-label="On this page" data-expanded="false">
+      <div class="toc-panel" id="toc-panel">
+        <p class="toc-h" id="toc-h">Contents</p>
+        <ol class="toc-list" id="toc-list">
+          <li>
+            <a href="#what"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">00</span>What is Wish</span></a>
+          </li>
+          <li>
+            <a href="#why"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">01</span>Why we built this</span></a>
+          </li>
+          <li>
+            <a href="#loop"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">02</span>The loop</span></a>
+          </li>
+          <li>
+            <a href="#card"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">03</span>The wish card</span></a>
+          </li>
+          <li>
+            <a href="#modes"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">04</span>Run modes</span></a>
+          </li>
+          <li>
+            <a href="#lock"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">05</span>The lock</span></a>
+          </li>
+          <li>
+            <a href="#ladder"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">06</span>The ladder</span></a>
+          </li>
+          <li>
+            <a href="#install"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">07</span>Install &amp; agents</span></a>
+          </li>
+          <li>
+            <a href="#defaults"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">08</span>Defaults</span></a>
+          </li>
+          <li>
+            <a href="#credits"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">09</span>Credits</span></a>
+          </li>
+        </ol>
+      </div>
+    </nav>
+
+    <div class="page">
+      <main id="main" tabindex="-1">
+        <!-- 00 WHAT IS WISH -->
+        <section id="what" aria-labelledby="h-what">
+          <p class="kicker mono">Wish programming for coding agents</p>
+          <h1 id="h-what">What is Wish</h1>
+          <p data-reveal>
+            Wish is a kit for coding agents. You type <code>/wish</code> and a big goal, like "make this 100x faster" or "delete half the codebase without breaking anything". The agent measures where things stand now, writes up a wish card with the goal and how it'll be measured, and waits for your yes. Then it locks a test or benchmark it can't edit and keeps trying changes, measuring each one, and keeping or reverting it until the target is hit. You get a before-and-after report at the end.
+          </p>
+          <div class="hero-actions" data-reveal>
+            <a class="btn default" href="#install">Install in one command</a>
+            <button type="button" class="btn" id="copy-agents-hero">Copy page for agents</button>
+            <a class="mono subtle-link" href="/llms.txt">llms.txt</a>
+            <span class="mono copied" id="copy-agents-status" role="status" aria-live="polite"></span>
+          </div>
+          <figure class="fig" data-fig="hero">
+            <figcaption>
+              <span class="mono cap-no">FIG.001</span>
+              Nothing in your repo changes until you press Accept. Hover or tap to inspect the four stages of a wish.
+            </figcaption>
+          </figure>
+          <ul class="plain" data-reveal>
+            <li><b>Numbers before code.</b> Vague prompts like "make it feel snappier" get measured read-only first. The agent shows real baseline numbers before touching a single file.</li>
+            <li><b>A scoreboard it cannot rig.</b> Once you approve, the benchmark or test is committed under <code>bench/</code> or <code>tests/locked/</code> with an output-equivalence check. Local hooks and CI block the agent from editing it.</li>
+            <li><b>Rethink instead of micro-tuning.</b> Every try is profiled, measured, and kept or reverted. If three tries move the needle by less than 10%, the agent has to switch to a different architecture.</li>
+          </ul>
+        </section>
+
+        <!-- 01 WHY WE BUILT THIS -->
+        <section id="why" aria-labelledby="h-why">
+          <h2 id="h-why"><span class="mono n">01</span>Why we built this</h2>
+          <p data-reveal>
+            We saw poteto's idea that your prompts should feel a little delusional. Give an agent a goal that sounds too ambitious, make it prove the result with checks it can't quietly change, and it gets much further than you'd expect. It worked, so we packaged the method so anyone can run it in one command.
+          </p>
+          <div class="tweets" data-reveal aria-label="Posts from lauren (@poteto)">
+            <div class="tweet-slot">
+              <blockquote class="twitter-tweet" data-dnt="true">
+                <p lang="en" dir="ltr">your prompts should feel a little delusional<br /><br />• make this 100x faster<br />• delete half the codebase without breaking anything<br />• turn every bug we&#39;ve ever fixed into a property test<br />• find all implicit invariants, formally prove them or find counterexamples</p>
+                &mdash; lauren (@poteto) <a href="https://x.com/poteto/status/2126754224843473374">November 28, 2026</a>
+              </blockquote>
+            </div>
+
+            <div class="tweet-slot">
+              <blockquote class="twitter-tweet" data-dnt="true">
+                <p lang="en" dir="ltr">sometimes you just gotta hit em with a &quot;we need to go way faster. way, way, way, way, way, way faster. impress me. i believe in u big dawg&quot;</p>
+                &mdash; lauren (@poteto) <a href="https://x.com/poteto/status/2130563337302004007">December 9, 2026</a>
+              </blockquote>
+            </div>
+          </div>
+        </section>
+
+        <!-- 02 THE LOOP -->
+        <section id="loop" aria-labelledby="h-loop">
+          <h2 id="h-loop"><span class="mono n">02</span>The loop</h2>
+          <p data-reveal>
+            After you press Accept, the agent works in a strict five-step loop around the locked proof. A change is kept only when the output still matches the baseline and the speedup beats twice the measured noise.
+          </p>
+          <figure class="fig" data-fig="loop">
+            <figcaption>
+              <span class="mono cap-no">FIG.002</span>
+              Five stations circling one locked proof vault. Click any station or step through below.
+            </figcaption>
+          </figure>
+          <div class="win" data-reveal>
+            <div class="win-bar"><span class="win-close" aria-hidden="true"></span><h3 class="win-title">loop.log</h3></div>
+            <div class="win-body">
+              <p class="readout" id="loop-readout" aria-live="polite"></p>
+              <div class="actions">
+                <button type="button" class="btn" id="loop-prev">Back</button>
+                <button type="button" class="btn default" id="loop-next">Next step</button>
+                <span class="mono count" id="loop-count" aria-hidden="true">1 / 5</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 03 THE WISH CARD -->
+        <section id="card" aria-labelledby="h-card">
+          <h2 id="h-card"><span class="mono n">03</span>The wish card</h2>
+          <p data-reveal>
+            Before touching your repo, the agent measures your code read-only and puts seven fields on one screen. Review the contract, edit anything you want, or cancel with zero files changed.
+          </p>
+          <figure class="fig" data-fig="card" data-readout="card-readout">
+            <figcaption>
+              <span class="mono cap-no">FIG.003</span>
+              Seven fields on one contract. Hover or focus any slab to read what it locks down.
+            </figcaption>
+          </figure>
+          <p class="readout box-read" id="card-readout" aria-live="polite">Hover or focus a slab to inspect each field.</p>
+        </section>
+
+        <!-- 04 RUN MODES -->
+        <section id="modes" aria-labelledby="h-modes">
+          <h2 id="h-modes"><span class="mono n">04</span>Run modes</h2>
+          <p data-reveal>
+            Put a mode word right after <code>/wish</code> to control how much ceremony you want. <b>quick</b> shrinks the card to five lines with one Accept while keeping the exact same locked proof. <b>full</b> shows all seven fields. <b>dry</b> measures and previews the card, then stops without locking or creating a branch.
+          </p>
+          <figure class="fig" data-fig="modes">
+            <figcaption>
+              <span class="mono cap-no">FIG.004</span>
+              Quick and full sit on the exact same locked proof foundation. Dry floats with no lock and leaves no trace.
+            </figcaption>
+          </figure>
+          <div class="win" data-reveal id="win-card">
+            <div class="win-bar"><span class="win-close" aria-hidden="true"></span><h3 class="win-title">wish: try it</h3></div>
+            <div class="win-body">
+              <fieldset class="seg-wrap">
+                <legend>Run mode</legend>
+                <div class="seg">
+                  <label><input type="radio" name="mode" value="quick" checked /><span>quick</span></label>
+                  <label><input type="radio" name="mode" value="full" /><span>full</span></label>
+                  <label><input type="radio" name="mode" value="dry" /><span>dry</span></label>
+                </div>
+              </fieldset>
+              <p class="cmd"><span class="prompt mono" aria-hidden="true">&gt;</span> <code id="cmd-line">/wish quick make exporting faster</code></p>
+              <div class="card-out mono" id="card-out" tabindex="0" aria-label="Wish card output" aria-live="polite"></div>
+              <div class="actions" id="card-actions">
+                <button type="button" class="btn default" data-act="accept">Accept</button>
+                <button type="button" class="btn" data-act="edit">Edit</button>
+                <button type="button" class="btn" data-act="cancel">Cancel</button>
+              </div>
+              <p class="result mono" id="card-result" role="status"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 05 THE LOCK -->
+        <section id="lock" aria-labelledby="h-lock">
+          <h2 id="h-lock"><span class="mono n">05</span>The lock</h2>
+          <p data-reveal>
+            Agents are great at accidentally cheating when pushed hard — loosening a tolerance, shrinking a fixture, or skipping a test. Wish stops that mechanically: once the proof is committed under <code>bench/</code> or <code>tests/locked/</code>, both a local <code>commit-msg</code> hook and GitHub Actions reject edits unless a human writes <code>wish-lock: approved</code>.
+          </p>
+          <figure class="fig" data-fig="lock">
+            <figcaption>
+              <span class="mono cap-no">FIG.005</span>
+              New proof files are allowed. Editing or deleting an existing locked file fails unless the human key is present.
+            </figcaption>
+          </figure>
+          <div class="win" data-reveal id="win-lock">
+            <div class="win-bar"><span class="win-close" aria-hidden="true"></span><h3 class="win-title">wish-lock-check</h3></div>
+            <div class="win-body">
+              <fieldset class="seg-wrap">
+                <legend>Simulate what the agent tries to commit</legend>
+                <div class="stackedradios">
+                  <label class="radio"><input type="radio" name="touch" value="edit" checked /><span class="dot" aria-hidden="true"></span>Edit <code>bench/export/run.sh</code> (existing locked proof)</label>
+                  <label class="radio"><input type="radio" name="touch" value="new" /><span class="dot" aria-hidden="true"></span>Add <code>bench/export/extra.sh</code> (new proof file)</label>
+                  <label class="radio"><input type="radio" name="touch" value="src" /><span class="dot" aria-hidden="true"></span>Edit <code>src/export.ts</code> (normal source file)</label>
+                </div>
+              </fieldset>
+              <label class="chk"><input type="checkbox" id="lock-token" /><span class="box" aria-hidden="true"></span>Human override: include <code>wish-lock: approved</code></label>
+              <pre class="term mono" id="lock-out" role="status" aria-live="polite"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- 06 THE LADDER -->
+        <section id="ladder" aria-labelledby="h-ladder">
+          <h2 id="h-ladder"><span class="mono n">06</span>The targets ladder</h2>
+          <p data-reveal>
+            Asking for 2x gets micro-optimizations. Asking for 10x or 100x forces a real rethink — streaming, parallelism, native code, or deleting unnecessary layers. The card shows all three rungs honestly, flagging where hardware or I/O floors make 100x doubtful.
+          </p>
+          <figure class="fig" data-fig="ladder" data-readout="ladder-readout">
+            <figcaption>
+              <span class="mono cap-no">FIG.006</span>
+              Targets for a 41 second export. The dashed floor plane shows why 100x (0.4 s) is flagged doubtful against ~0.3 s of disk writes.
+            </figcaption>
+          </figure>
+          <div class="win" data-reveal>
+            <div class="win-bar"><span class="win-close" aria-hidden="true"></span><h3 class="win-title">targets</h3></div>
+            <div class="win-body">
+              <label class="range">
+                <span>Baseline</span>
+                <input type="range" id="base" min="1" max="120" value="41" step="1" aria-describedby="ladder-readout" />
+                <output class="mono" id="base-out" for="base">41 s</output>
+              </label>
+              <p class="readout" id="ladder-readout" aria-live="polite">Hover or focus any bar to see the strategy for that rung.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 07 INSTALL & AGENTS -->
+        <section id="install" aria-labelledby="h-install">
+          <h2 id="h-install"><span class="mono n">07</span>Install</h2>
+          <p data-reveal>
+            Run one command inside your git repository — no path flags, no build step, and it never commits for you. Re-run it anytime to update the kit in place. Pick your agents and customization tags below.
+          </p>
+
+          <div class="win" data-reveal id="win-install">
+            <div class="win-bar"><span class="win-close" aria-hidden="true"></span><h3 class="win-title">install — customize</h3></div>
+            <div class="win-body">
+              <fieldset class="seg-wrap">
+                <legend>Method</legend>
+                <div class="seg">
+                  <label><input type="radio" name="imethod" value="npx" checked /><span>npx (GitHub)</span></label>
+                  <label><input type="radio" name="imethod" value="curl" /><span>curl | sh</span></label>
+                </div>
+              </fieldset>
+
+              <fieldset class="seg-wrap">
+                <legend>Coding agents to install</legend>
+                <div class="tag-grid" id="agent-tags">
+                  <label class="tag"><input type="checkbox" data-agent="claude" checked /><span>Claude Code</span></label>
+                  <label class="tag"><input type="checkbox" data-agent="cursor" checked /><span>Cursor</span></label>
+                  <label class="tag"><input type="checkbox" data-agent="codex" checked /><span>Codex / OpenCode</span></label>
+                  <label class="tag"><input type="checkbox" data-agent="windsurf" /><span>Windsurf</span></label>
+                  <label class="tag"><input type="checkbox" data-agent="copilot" /><span>GitHub Copilot</span></label>
+                </div>
+              </fieldset>
+
+              <div class="two-col">
+                <fieldset class="seg-wrap">
+                  <legend>Default run mode</legend>
+                  <div class="seg">
+                    <label><input type="radio" name="imode" value="" checked /><span>default</span></label>
+                    <label><input type="radio" name="imode" value="quick" /><span>quick</span></label>
+                    <label><input type="radio" name="imode" value="full" /><span>full</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="seg-wrap">
+                  <legend>Try budget</legend>
+                  <div class="seg">
+                    <label><input type="radio" name="ibudget" value="" checked /><span>40</span></label>
+                    <label><input type="radio" name="ibudget" value="20" /><span>20</span></label>
+                    <label><input type="radio" name="ibudget" value="60" /><span>60</span></label>
+                    <label><input type="radio" name="ibudget" value="100" /><span>100</span></label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <div class="two-col">
+                <fieldset class="seg-wrap">
+                  <legend>Branch prefix</legend>
+                  <div class="seg">
+                    <label><input type="radio" name="ibranch" value="" checked /><span>wish/</span></label>
+                    <label><input type="radio" name="ibranch" value="opt/" /><span>opt/</span></label>
+                    <label><input type="radio" name="ibranch" value="perf/" /><span>perf/</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="seg-wrap">
+                  <legend>Extra options</legend>
+                  <div class="tag-grid">
+                    <label class="tag"><input type="checkbox" data-opt="--worktree" /><span>--worktree</span></label>
+                    <label class="tag"><input type="checkbox" data-opt="--no-ci" /><span>--no-ci</span></label>
+                    <label class="tag"><input type="checkbox" data-opt="--no-hook" /><span>--no-hook</span></label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <pre class="term mono" id="install-cmd" tabindex="0" aria-label="Install command"></pre>
+              <div class="actions">
+                <button type="button" class="btn default" id="copy-install">Copy command</button>
+                <span class="mono copied" id="copy-status" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+
+          <figure class="fig" data-fig="install">
+            <figcaption>
+              <span class="mono cap-no">FIG.007</span>
+              What lands in your repo. Toggle agents or flags above to see each layer turn on or off.
+            </figcaption>
+          </figure>
+
+          <div class="win" data-reveal id="agents-docs">
+            <div class="win-bar"><span class="win-close" aria-hidden="true"></span><h3 class="win-title">Agent setup &amp; usage docs</h3></div>
+            <div class="win-body">
+              <fieldset class="seg-wrap">
+                <legend>Choose your coding agent</legend>
+                <div class="seg seg-wrap-mobile">
+                  <label><input type="radio" name="adoc" value="claude" checked /><span>Claude Code</span></label>
+                  <label><input type="radio" name="adoc" value="cursor" /><span>Cursor</span></label>
+                  <label><input type="radio" name="adoc" value="codex" /><span>Codex</span></label>
+                  <label><input type="radio" name="adoc" value="opencode" /><span>OpenCode</span></label>
+                  <label><input type="radio" name="adoc" value="windsurf" /><span>Windsurf</span></label>
+                  <label><input type="radio" name="adoc" value="copilot" /><span>Copilot</span></label>
+                </div>
+              </fieldset>
+              <div id="agent-doc-body" class="agent-doc" aria-live="polite"></div>
+              <div class="actions">
+                <button type="button" class="btn" id="copy-agent-cmd">Copy agent install</button>
+                <span class="mono copied" id="copy-agent-status" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+
+          <ol class="steps" data-reveal>
+            <li>Run the command from the root of your repo.</li>
+            <li>Review the changes and run the printed <code>git add ... &amp;&amp; git commit</code> command.</li>
+            <li>Teammates run <code>sh scripts/install-wish-lock-hooks.sh</code> once after cloning. CI enforces the lock on every push either way.</li>
+            <li>Type <code>/wish</code> (or <code>$wish</code> / <code>wish:</code>) followed by your goal.</li>
+          </ol>
+          <p class="note" data-reveal>
+            The hook installer never overwrites an existing custom <code>commit-msg</code> hook or global <code>core.hooksPath</code> — it leaves it untouched and prints the single line to add yourself.
+          </p>
+        </section>
+
+        <!-- 08 DEFAULTS -->
+        <section id="defaults" aria-labelledby="h-defaults">
+          <h2 id="h-defaults"><span class="mono n">08</span>Repo defaults</h2>
+          <p data-reveal>
+            Commit a <code>.wish.json</code> file at the root of your repo to share defaults with your team: default run mode (<code>quick</code> or <code>full</code>), try budget, branch prefix, or always-worktree isolation. A mode word typed after <code>/wish</code> always wins for that run.
+          </p>
+          <figure class="fig" data-fig="defaults">
+            <figcaption>
+              <span class="mono cap-no">FIG.008</span>
+              Precedence from top to bottom: the word you type, then <code>.wish.json</code>, then <code>full</code>.
+            </figcaption>
+          </figure>
+          <div class="win" data-reveal id="win-config">
+            <div class="win-bar"><span class="win-close" aria-hidden="true"></span><h3 class="win-title">.wish.json</h3></div>
+            <div class="win-body">
+              <fieldset class="seg-wrap">
+                <legend>Repo default</legend>
+                <div class="seg">
+                  <label><input type="radio" name="cfg" value="none" /><span>no file</span></label>
+                  <label><input type="radio" name="cfg" value="quick" checked /><span>quick</span></label>
+                  <label><input type="radio" name="cfg" value="full" /><span>full</span></label>
+                </div>
+              </fieldset>
+              <fieldset class="seg-wrap">
+                <legend>What you type</legend>
+                <div class="stackedradios">
+                  <label class="radio"><input type="radio" name="typed" value="" checked /><span class="dot" aria-hidden="true"></span><code>/wish make export faster</code></label>
+                  <label class="radio"><input type="radio" name="typed" value="full" /><span class="dot" aria-hidden="true"></span><code>/wish full make export faster</code></label>
+                  <label class="radio"><input type="radio" name="typed" value="dry" /><span class="dot" aria-hidden="true"></span><code>/wish dry make export faster</code></label>
+                </div>
+              </fieldset>
+              <pre class="term mono" id="cfg-cmd" tabindex="0" aria-label="Command to create .wish.json"></pre>
+              <p class="result mono big" id="cfg-result" role="status" aria-live="polite"></p>
+              <div class="actions">
+                <button type="button" class="btn" id="copy-cfg">Copy command</button>
+                <span class="mono copied" id="copy-cfg-status" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 09 CREDITS -->
+        <section id="credits" aria-labelledby="h-credits">
+          <h2 id="h-credits"><span class="mono n">09</span>Credits</h2>
+          <p data-reveal>
+            Wish is built on an idea from lauren (<a href="https://x.com/poteto" target="_blank" rel="noopener noreferrer">@poteto</a>), whose post <a href="https://x.com/poteto/status/2126754224843473374" target="_blank" rel="noopener noreferrer">"your prompts should feel a little delusional"</a> started it. The kit is our packaging. The method is hers.
+          </p>
+        </section>
+      </main>
+    </div>
+
+    <footer class="foot">
+      <p class="mono">
+        <a href="https://primitive8.cc" target="_blank" rel="noopener noreferrer">&larr; primitive8.cc</a>
+        <span aria-hidden="true">&middot;</span>
+        <span>wish &mdash; nothing is pushed or merged for you</span>
+        <span aria-hidden="true">&middot;</span>
+        <a href="https://github.com/max-pantom/wish-kit" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="/llms.txt">llms.txt</a>
+      </p>
+    </footer>
+
+    <button type="button" class="toc-toggle" id="toc-toggle" aria-expanded="false" aria-controls="toc">Contents</button>
+    <div class="sr-only" id="live" role="status" aria-live="polite"></div>
+  </body>
+</html>

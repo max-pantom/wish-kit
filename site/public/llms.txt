@@ -1,0 +1,67 @@
+# Wish — Wish Programming for Coding Agents
+
+> Wish is a kit for coding agents. Type `/wish` and an ambitious goal, like "make this 100x faster" or "delete half the codebase without breaking anything". The agent measures the baseline first, writes a wish card with the goal and locked proof, waits for your Accept, locks a benchmark or test it cannot edit, and loops (profile, try, measure, keep or revert, rethink) until the target is hit.
+
+- Site: https://wish.primitive8.cc
+- Source: https://github.com/max-pantom/wish-kit
+- Inspired by: lauren (@poteto) — "your prompts should feel a little delusional" (https://x.com/poteto/status/2126754224843473374)
+
+## Install (run inside your git repo)
+
+```bash
+npx github:max-pantom/wish-kit
+# or with curl:
+curl -fsSL https://raw.githubusercontent.com/max-pantom/wish-kit/main/scripts/install.sh | sh
+```
+
+### Customization flags
+
+- `--agents claude,cursor,codex,opencode,windsurf,copilot` (or `all`; default: `claude,cursor,codex`)
+- `--mode quick|full` — set default run mode in `.wish.json`
+- `--budget <tries>` — set default try budget (e.g. `25`, `40`, `60`) in `.wish.json`
+- `--branch <prefix>` — set wish branch prefix (e.g. `opt/`, `perf/`, default `wish/`) in `.wish.json`
+- `--worktree` — always isolate wishes in a sibling git worktree
+- `--no-ci` — skip `.github/workflows/wish-lock.yml`
+- `--no-hook` — skip the local `commit-msg` git hook
+
+Example:
+
+```bash
+npx github:max-pantom/wish-kit --agents all --mode quick --budget 25 --worktree
+```
+
+## Agent-specific setup & invocation
+
+- **Claude Code:** `.claude/skills/wish/SKILL.md` + `.claude/commands/wish.md`. Run `/wish <goal>`.
+- **Cursor:** `.cursor/skills/wish/SKILL.md` + `.cursor/commands/wish.md`. Run `/wish <goal>` in Agent chat.
+- **Codex (OpenAI):** `.agents/skills/wish/SKILL.md` + `AGENTS.md`. Run `$wish <goal>` or `wish: <goal>`.
+- **OpenCode / Antigravity / Amp:** `.agents/skills/wish/SKILL.md` + `AGENTS.md`. Run `/wish <goal>` or `wish: <goal>`.
+- **Windsurf:** `--agents windsurf` installs `.windsurf/workflows/wish.md`. Run `/wish <goal>`.
+- **GitHub Copilot:** `--agents copilot` installs `.github/prompts/wish.prompt.md`. Run `/wish <goal>` in Copilot Chat.
+
+## Run modes
+
+- `/wish <ask>` — runs `.wish.json` default mode (`full` if unset).
+- `/wish quick <ask>` — short card (<=8 lines) and one Accept; exact same locked proof and equivalence check.
+- `/wish full <ask>` — complete 7-field card (Goal, Now, Targets, Proof, Allowed, Off-limits, Budget).
+- `/wish dry <ask>` — measures baseline and shows the full card, then stops without locking or branching.
+
+## Core rules for agents
+
+1. **No repo edits before Accept.** Measure read-only in `/tmp/wish-<slug>/`.
+2. **Lock the proof.** Commit the benchmark or test under `bench/` or `tests/locked/` as `wish(<slug>): lock proof`. Verify it passes twice on unmodified code and fails on deliberately broken output.
+3. **Never edit locked files after the lock commit.** Local `commit-msg` hook (`scripts/wish-lock-check.sh`) and GitHub Actions (`.github/workflows/wish-lock.yml`) block edits unless a human adds `wish-lock: approved`.
+4. **Equivalence on every try.** Fast but wrong is reverted.
+5. **Don't polish, rethink.** If 3 tries move the number by <10%, switch to a structurally different approach.
+6. **End with a before-and-after report** plus a reviewer audit prompt. Never push or merge automatically.
+
+## `.wish.json` schema
+
+```json
+{
+  "mode": "quick",
+  "budget": 40,
+  "branchPrefix": "wish/",
+  "worktree": false
+}
+```

@@ -1,0 +1,23 @@
+{
+  "name": "wish-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Wish programming kit and its site (site/, a Vite app).",
+  "bin": {
+    "wish-kit": "./bin/wish-kit.mjs"
+  },
+  "scripts": {
+    "site:dev": "vite site",
+    "site:build": "tsc -p site --noEmit && vite build site",
+    "site:preview": "vite preview site --port 8765",
+    "site:deploy": "npm run site:build && wrangler pages deploy site/dist --project-name wish --branch main --commit-dirty=true"
+  },
+  "devDependencies": {
+    "@fontsource/commit-mono": "^5.3.1",
+    "@fontsource/geist-sans": "^5.3.1",
+    "motion": "^15.0.2",
+    "typescript": "^5.6.0",
+    "vite": "^6.0.0"
+  }
+}

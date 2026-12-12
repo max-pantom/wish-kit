@@ -1,0 +1,217 @@
+#!/bin/sh
+# install.sh - install the wish kit into the current git repo. Safe to re-run (updates in place).
+#
+# Run inside your repo:
+#   curl -fsSL https://raw.githubusercontent.com/max-pantom/wish-kit/main/scripts/install.sh | sh
+# With options:
+#   curl -fsSL https://raw.githubusercontent.com/max-pantom/wish-kit/main/scripts/install.sh | sh -s -- --mode quick --budget 25
+#
+# Options:
+#   --agents <list>    comma-separated: claude,cursor,codex,opencode,windsurf,copilot,all
+#                      (default: claude,cursor,codex)
+#   --mode quick|full  write default run mode to .wish.json
+#   --budget <n>       write default try budget (e.g. 20, 40, 60) to .wish.json
+#   --branch <prefix>  write branchPrefix (e.g. opt/, perf/) to .wish.json
+#   --worktree         always isolate wishes in a git worktree (.wish.json)
+#   --no-ci            skip .github/workflows/wish-lock.yml
+#   --no-hook          skip the local commit-msg hook
+#   --no-cursor        skip Cursor files
+#   --no-claude        skip Claude Code files
+# It never commits. It prints the exact git add & commit command at the end.
+
+set -eu
+
+REPO_URL=${WISH_KIT_REPO:-https://github.com/max-pantom/wish-kit.git}
+ci=1; hook=1
+inst_claude=1; inst_cursor=1; inst_agents=1; inst_windsurf=0; inst_copilot=0
+agents_set=0
+mode=""; budget=""; branch=""; worktree=0; target=""
+expect=""
+
+apply_agents() {
+  inst_claude=0; inst_cursor=0; inst_agents=0; inst_windsurf=0; inst_copilot=0
+  old_ifs=$IFS; IFS=,
+  for item in $1; do
+    case "$item" in
+      all) inst_claude=1; inst_cursor=1; inst_agents=1; inst_windsurf=1; inst_copilot=1 ;;
+      claude) inst_claude=1 ;;
+      cursor) inst_cursor=1 ;;
+      codex|opencode|agents|antigravity|amp) inst_agents=1 ;;
+      windsurf) inst_windsurf=1 ;;
+      copilot) inst_copilot=1 ;;
+      "") ;;
+      *) IFS=$old_ifs; echo "install.sh: unknown agent '$item' (use claude,cursor,codex,opencode,windsurf,copilot,all)" >&2; exit 2 ;;
+    esac
+  done
+  IFS=$old_ifs
+}
+
+check_mode() {
+  case "$1" in quick|full) ;; *) echo "install.sh: --mode takes quick or full" >&2; exit 2 ;; esac
+}
+
+check_budget() {
+  case "$1" in ''|*[!0-9]*) echo "install.sh: --budget takes a positive integer (number of tries)" >&2; exit 2 ;; esac
+  [ "$1" -gt 0 ] || { echo "install.sh: --budget must be > 0" >&2; exit 2; }
+}
+
+check_branch() {
+  [ -n "$1" ] || { echo "install.sh: --branch takes a non-empty prefix (e.g. opt/)" >&2; exit 2; }
+  case "$1" in *[[:space:]\"\']*) echo "install.sh: --branch cannot contain spaces or quotes" >&2; exit 2 ;; esac
+}
+
+for a in "$@"; do
+  if [ -n "$expect" ]; then
+    case "$expect" in
+      mode) check_mode "$a"; mode=$a ;;
+      budget) check_budget "$a"; budget=$a ;;
+      branch) check_branch "$a"; branch=$a ;;
+      agents) apply_agents "$a"; agents_set=1 ;;
+    esac
+    expect=""; continue
+  fi
+  case "$a" in
+    --mode) expect=mode ;;
+    --mode=*) val=${a#--mode=}; check_mode "$val"; mode=$val ;;
+    --budget) expect=budget ;;
+    --budget=*) val=${a#--budget=}; check_budget "$val"; budget=$val ;;
+    --branch) expect=branch ;;
+    --branch=*) val=${a#--branch=}; check_branch "$val"; branch=$val ;;
+    --agents) expect=agents ;;
+    --agents=*) val=${a#--agents=}; apply_agents "$val"; agents_set=1 ;;
+    --worktree) worktree=1 ;;
+    --no-ci) ci=0 ;;
+    --no-hook) hook=0 ;;
+    --no-cursor) inst_cursor=0 ;;
+    --no-claude) inst_claude=0 ;;
+    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "install.sh: unknown option $a" >&2; exit 2 ;;
+    *) target=$a ;;
+  esac
+done
+[ -z "$expect" ] || { echo "install.sh: --$expect needs a value" >&2; exit 2; }
+target=${target:-$PWD}
+
+git -C "$target" rev-parse --show-toplevel >/dev/null 2>&1 || { echo "install.sh: $target is not inside a git repository" >&2; exit 1; }
+target=$(git -C "$target" rev-parse --show-toplevel)
+
+# Find the kit: next to this script if we are in a clone, otherwise clone it to a temp dir.
+kit=""; tmp=""
+case "$0" in
+  */scripts/install.sh) d=$(cd "$(dirname "$0")/.." && pwd); [ -f "$d/skills/wish/SKILL.md" ] && kit=$d ;;
+esac
+if [ -z "$kit" ]; then
+  command -v git >/dev/null || { echo "install.sh: git is required" >&2; exit 1; }
+  tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+  git clone --depth 1 --quiet "$REPO_URL" "$tmp/kit" || { echo "install.sh: could not clone $REPO_URL" >&2; exit 1; }
+  kit=$tmp/kit
+fi
+
+cd "$target"
+echo "Installing wish kit into $target"
+
+added=""
+add_path() {
+  case " $added " in *" $1 "*) ;; *) added="$added $1" ;; esac
+}
+
+# Claude Code
+if [ "$inst_claude" = 1 ]; then
+  mkdir -p .claude/skills .claude/commands
+  rm -rf .claude/skills/wish; cp -R "$kit/skills/wish" .claude/skills/wish
+  cp "$kit/.claude/commands/wish.md" .claude/commands/wish.md
+  add_path .claude
+fi
+
+# Cursor
+if [ "$inst_cursor" = 1 ]; then
+  mkdir -p .cursor/skills .cursor/commands
+  rm -rf .cursor/skills/wish; cp -R "$kit/skills/wish" .cursor/skills/wish
+  cp "$kit/.cursor/commands/wish.md" .cursor/commands/wish.md
+  add_path .cursor
+fi
+
+# Universal Agent Skills (Codex, OpenCode, Antigravity, Amp, etc.)
+if [ "$inst_agents" = 1 ]; then
+  mkdir -p .agents/skills
+  rm -rf .agents/skills/wish; cp -R "$kit/skills/wish" .agents/skills/wish
+  add_path .agents
+fi
+
+# Windsurf
+if [ "$inst_windsurf" = 1 ]; then
+  mkdir -p .windsurf/workflows
+  cp "$kit/.windsurf/workflows/wish.md" .windsurf/workflows/wish.md
+  add_path .windsurf
+fi
+
+# GitHub Copilot
+if [ "$inst_copilot" = 1 ]; then
+  mkdir -p .github/prompts
+  cp "$kit/.github/prompts/wish.prompt.md" .github/prompts/wish.prompt.md
+  add_path .github
+fi
+
+# Lock check script and hook installer.
+mkdir -p scripts
+cp "$kit/scripts/wish-lock-check.sh" "$kit/scripts/install-wish-lock-hooks.sh" scripts/
+chmod +x scripts/wish-lock-check.sh scripts/install-wish-lock-hooks.sh
+add_path scripts
+
+# CI.
+if [ "$ci" = 1 ]; then
+  mkdir -p .github/workflows
+  cp "$kit/.github/workflows/wish-lock.yml" .github/workflows/wish-lock.yml
+  add_path .github
+fi
+
+# AGENTS.md snippet, only once.
+if [ -f AGENTS.md ] && grep -q '^## Wish programming' AGENTS.md; then
+  echo "AGENTS.md already has the wish section; left alone."
+else
+  [ -f AGENTS.md ] && [ -s AGENTS.md ] && printf '\n' >> AGENTS.md
+  cat "$kit/agents-snippet.md" >> AGENTS.md
+  echo "Added the wish section to AGENTS.md."
+fi
+add_path AGENTS.md
+
+# Keep the agent's attempt logs out of git unless the user wants them.
+if ! grep -qs '^\.wish/' .gitignore 2>/dev/null; then
+  printf '.wish/\n' >> .gitignore
+fi
+add_path .gitignore
+
+# Write .wish.json if any config flag was set.
+if [ -n "$mode" ] || [ -n "$budget" ] || [ -n "$branch" ] || [ "$worktree" = 1 ]; then
+  json="{"
+  sep=" "
+  if [ -n "$mode" ]; then
+    json="${json}${sep}\"mode\": \"${mode}\""
+    sep=", "
+  fi
+  if [ -n "$budget" ]; then
+    json="${json}${sep}\"budget\": ${budget}"
+    sep=", "
+  fi
+  if [ -n "$branch" ]; then
+    case "$branch" in */) ;; *) branch="${branch}/" ;; esac
+    json="${json}${sep}\"branchPrefix\": \"${branch}\""
+    sep=", "
+  fi
+  if [ "$worktree" = 1 ]; then
+    json="${json}${sep}\"worktree\": true"
+    sep=", "
+  fi
+  json="${json} }"
+  printf '%s\n' "$json" > .wish.json
+  echo "Wrote .wish.json: $json"
+  add_path .wish.json
+fi
+
+if [ "$hook" = 1 ]; then sh scripts/install-wish-lock-hooks.sh; fi
+
+added=${added# }
+echo
+echo "Done. Review, then commit:"
+echo "  git add $added && git commit -m 'Add wish kit'"
+echo "Teammates run 'sh scripts/install-wish-lock-hooks.sh' once after cloning. Then try: /wish <rough ask>"

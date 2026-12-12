@@ -1,0 +1,10 @@
+.DS_Store
+.wish/
+.wrangler/
+.gemini/
+.env
+.env.*
+node_modules/
+site/dist/
+*.mp4
+*.log

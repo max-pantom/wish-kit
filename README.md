@@ -1,0 +1,168 @@
+# Wish
+
+**Wish programming for coding agents.**
+
+Give your coding agent an ambitious, slightly delusional goal — *"make this 100x faster"*, *"delete half the codebase without breaking anything"*, or *"turn every bug we've ever fixed into a property test"*.
+
+Wish makes the agent measure first, show you a contract before touching a single file, lock a proof it cannot edit, and loop through real hypotheses until it hits the target.
+
+**[wish.primitive8.cc](https://wish.primitive8.cc)** · [llms.txt](https://wish.primitive8.cc/llms.txt)
+
+---
+
+## Install
+
+Run one command from the root of your git repository:
+
+```bash
+npx github:max-pantom/wish-kit
+```
+
+Or with `curl`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/max-pantom/wish-kit/main/scripts/install.sh | sh
+```
+
+Then review the added files and commit them. Nothing is committed or pushed for you.
+
+### Installer options
+
+```bash
+npx github:max-pantom/wish-kit --agents all --mode quick --budget 25 --worktree
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--agents <list>` | Agents to install: `claude,cursor,codex,opencode,windsurf,copilot` or `all` (default: `claude,cursor,codex`) |
+| `--mode quick\|full` | Write a default run mode into `.wish.json` |
+| `--budget <n>` | Set default try cap (e.g. `20`, `40`, `60`) in `.wish.json` |
+| `--branch <prefix>` | Set wish branch prefix (default: `wish/`) |
+| `--worktree` | Always run wishes in a sibling git worktree |
+| `--no-ci` | Skip `.github/workflows/wish-lock.yml` |
+| `--no-hook` | Skip the local `commit-msg` git hook |
+
+Re-run the installer anytime to update the kit in place.
+
+---
+
+## How it works
+
+1. **Measure first (read-only).** You type `/wish make exporting 10x faster`. Before editing anything, the agent measures your unmodified baseline. If your ask is vague (like *"make it feel snappier"*), it measures 2–3 concrete candidates and lets you pick one.
+2. **Review the wish card.** The agent presents a one-screen contract: **Goal**, **Now**, **Targets** (`2x / 10x / 100x` with honest physical floors), **Proof** (including output-equivalence + held-out inputs), **Allowed**, **Off-limits**, and **Budget**. You choose **Accept**, **Edit**, or **Cancel**. Nothing changes until you press Accept.
+3. **Lock the proof.** After Accept, the agent branches (`wish/<slug>`), writes the benchmark or test under `bench/` or `tests/locked/`, verifies it fails when output is deliberately broken, and commits it as the locked scoreboard.
+4. **Loop & rethink.** Every try follows **Profile → Try → Proof → Keep or revert → Rethink**. A try is kept only if output equivalence passes and the gain beats `2x` the measured noise. If three tries move the needle by less than 10%, the agent must stop micro-tuning and switch architectures.
+5. **Before-and-after report.** You get a one-screen summary of the baseline, final number, rung reached, what changed, risks, and a reviewer pass prompt to audit for gaming. Nothing is pushed or merged automatically.
+
+---
+
+## How the agent files work
+
+Wish is plain Markdown instructions + two tiny POSIX shell scripts — no runtime daemon, no vendor lock-in. Here is what lives in this repo and how each coding agent picks it up:
+
+| Agent | How you invoke it | Files installed in your repo |
+| --- | --- | --- |
+| **Claude Code** | `/wish <goal>` | `.claude/skills/wish/SKILL.md`, `.claude/commands/wish.md` |
+| **Cursor** | `/wish <goal>` | `.cursor/skills/wish/SKILL.md`, `.cursor/commands/wish.md`, `AGENTS.md` |
+| **Codex** | `$wish <goal>` or `wish: <goal>` | `.agents/skills/wish/SKILL.md`, `AGENTS.md` |
+| **OpenCode / Antigravity / Amp** | `/wish <goal>` or `wish: <goal>` | `.agents/skills/wish/SKILL.md`, `AGENTS.md` |
+| **Windsurf** | `/wish <goal>` | `.windsurf/workflows/wish.md`, `AGENTS.md` |
+| **GitHub Copilot** | `/wish <goal>` (Agent mode) | `.github/prompts/wish.prompt.md`, `AGENTS.md` |
+
+### Inside this repository
+
+```text
+skills/wish/SKILL.md               # The core Wish procedure shared across all agents
+.claude/commands/wish.md           # Claude Code /wish slash command
+.cursor/commands/wish.md           # Cursor /wish command
+.windsurf/workflows/wish.md        # Windsurf /wish workflow
+.github/prompts/wish.prompt.md     # GitHub Copilot /wish prompt file
+agents-snippet.md                  # Section appended once to your repo's AGENTS.md
+scripts/wish-lock-check.sh         # POSIX shell check that blocks edits to locked proofs
+scripts/install-wish-lock-hooks.sh # Installs the local commit-msg git hook safely
+scripts/install.sh                 # Curl-friendly installer
+bin/wish-kit.mjs                   # npx CLI installer
+.github/workflows/wish-lock.yml    # GitHub Actions CI enforcement for locked proofs
+site/                              # Explainer site (wish.primitive8.cc)
+```
+
+---
+
+## Run modes
+
+Add a mode word right after `/wish`:
+
+- **`/wish quick <goal>`** — Compact 5-line card and one Accept, backed by the exact same locked proof and equivalence check.
+- **`/wish full <goal>`** (default) — All 7 fields on the wish card.
+- **`/wish dry <goal>`** — Measures and previews the full card, then stops. Never locks, never branches, changes nothing.
+
+### Team defaults (`.wish.json`)
+
+Commit a `.wish.json` file at the root of your repo to share defaults across your team:
+
+```json
+{
+  "mode": "quick",
+  "budget": 40,
+  "branch": "wish/"
+}
+```
+
+A mode word typed after `/wish` always overrides `.wish.json` for that run.
+
+---
+
+## The proof lock
+
+Pushed hard, coding agents are great at accidentally cheating — loosening a tolerance, shrinking a fixture, or skipping an assertion.
+
+Wish prevents that mechanically:
+
+- Locked paths default to `bench/` and `tests/locked/` (override with `WISH_LOCKED_PATHS`).
+- **Adding** a new proof file is allowed.
+- **Modifying, deleting, renaming, or changing the mode** of an existing locked file fails both the local `commit-msg` hook and GitHub Actions CI — unless a human includes `wish-lock: approved` in the commit message or PR description.
+- Teammates cloning your repo run `sh scripts/install-wish-lock-hooks.sh` once for local protection (it never overwrites an existing custom `commit-msg` hook or global `core.hooksPath`). CI enforces the lock on every push either way.
+
+---
+
+## Example wish card
+
+```text
+> /wish make exporting the icon set faster
+
+Wish: Faster icon export
+Goal:       Cut the time to export the full icon set.
+Now:        41 s to export 500 icons as SVG + PNG (median of 5 runs, after 1 warmup)
+Targets:    2x → 20 s · 10x → 4 s · 100x → 0.4 s (100x doubtful: file writes alone take ~0.3 s)
+Proof:      bench/export/run.sh exports the same 500 icons to a temp folder and times it.
+            Equivalence: SHA-256 of every SVG and PNG must match baseline + 100 held-out icons.
+Allowed:    big rewrites, worker threads, cold-safe caching, native/WASM SVG optimizer
+Off-limits: bench/, tests/locked/, export format and file names, CLI flags, how icons look
+Budget:     3 hours or 40 tries
+
+Accept? [Accept / Edit / Cancel]
+```
+
+---
+
+## Site development
+
+The explainer site lives in `site/` (Vite + TypeScript, zero framework, code-generated isometric SVG illustrations):
+
+```bash
+npm install
+npm run site:dev       # local dev server
+npm run site:build     # type-check + build to site/dist
+npm run site:preview   # serve the build on :8765
+npm run site:deploy    # build and deploy to Cloudflare Pages
+```
+
+---
+
+## Credits
+
+Wish is built on an idea from lauren ([@poteto](https://x.com/poteto)), whose post [*"your prompts should feel a little delusional"*](https://x.com/poteto/status/2126754224843473374) started it. The kit is our packaging; the method is hers.
+
+## License
+
+[MIT](./LICENSE) © 2026 Primitive 8
