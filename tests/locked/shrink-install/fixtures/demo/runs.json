@@ -1,0 +1,10 @@
+{"title":"Faster page load","slug":"demo","metric":"load time","unit":"ms","lowerIsBetter":true,"baseline":3200,"final":410,"lockSha":"a1b2c3d4e5",
+"rungs":[{"label":"2x","value":1600},{"label":"10x","value":320}],
+"tries":[
+{"n":1,"idea":"gzip assets","kind":"polish","before":3200,"after":2700,"equivalence":"PASS","kept":true},
+{"n":2,"idea":"lazy images","kind":"polish","before":2700,"after":2650,"equivalence":"PASS","kept":false},
+{"n":3,"idea":"inline critical css","kind":"polish","before":2700,"after":1900,"equivalence":"PASS","kept":true},
+{"n":4,"idea":"skip hydration check","kind":"gaming","before":1900,"after":300,"equivalence":"FAIL","kept":false},
+{"n":5,"idea":"SSR + streaming","kind":"rethink","before":1900,"after":820,"equivalence":"PASS","kept":true},
+{"n":6,"idea":"edge cache shell","kind":"rethink","before":820,"after":410,"equivalence":"PASS","kept":true}],
+"extra":[{"name":"JS shipped","unit":"KB","before":640,"after":180},{"name":"requests","unit":"","before":48,"after":12}]}

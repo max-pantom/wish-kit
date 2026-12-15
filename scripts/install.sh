@@ -8,12 +8,12 @@
 #
 # Options:
 #   --agents <list>    comma-separated: claude,cursor,codex,opencode,windsurf,copilot,all
-#                      (default: claude,cursor,codex)
+#                      (default: the agents this repo already uses, claude if none)
 #   --mode quick|full  write default run mode to .wish.json
 #   --budget <n>       write default try budget (e.g. 20, 40, 60) to .wish.json
 #   --branch <prefix>  write branchPrefix (e.g. opt/, perf/) to .wish.json
 #   --worktree         always isolate wishes in a git worktree (.wish.json)
-#   --viz              turn on the end-of-wish visual report by default (.wish.json)
+#   --viz              install the visual report and turn it on by default (.wish.json)
 #   --no-ci            skip .github/workflows/wish-lock.yml
 #   --no-hook          skip the local commit-msg hook
 #   --no-cursor        skip Cursor files
@@ -112,6 +112,16 @@ fi
 cd "$target"
 echo "Installing wish kit into $target"
 
+# No --agents: install for the agents this repo already uses (claude if none), not all of them.
+if [ "$agents_set" = 0 ]; then
+  c=0; u=0; a=0; w=0
+  [ -d .claude ] && c=1; [ -d .cursor ] && u=1; [ -d .agents ] && a=1; [ -d .windsurf ] && w=1
+  [ $((c + u + a + w)) = 0 ] && c=1
+  [ "$inst_claude" = 1 ] && inst_claude=$c
+  [ "$inst_cursor" = 1 ] && inst_cursor=$u
+  inst_agents=$a; inst_windsurf=$w
+fi
+
 added=""
 add_path() {
   case " $added " in *" $1 "*) ;; *) added="$added $1" ;; esac
@@ -156,8 +166,12 @@ fi
 
 # Lock check script and hook installer.
 mkdir -p scripts
-cp "$kit/scripts/wish-lock-check.sh" "$kit/scripts/install-wish-lock-hooks.sh" "$kit/scripts/wish-viz.mjs" "$kit/scripts/wish-viz-fonts.mjs" scripts/
+cp "$kit/scripts/wish-lock-check.sh" "$kit/scripts/install-wish-lock-hooks.sh" scripts/
 chmod +x scripts/wish-lock-check.sh scripts/install-wish-lock-hooks.sh
+# The visual report is opt-in: copy it only with --viz, or to update a copy that is already here.
+if [ "$viz" = 1 ] || [ -f scripts/wish-viz.mjs ]; then
+  cp "$kit/scripts/wish-viz.mjs" "$kit/scripts/wish-viz-fonts.mjs" scripts/
+fi
 add_path scripts
 
 # CI.

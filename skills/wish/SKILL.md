@@ -174,7 +174,7 @@ When on:
    ```
 
    `kind` is `polish`, `rethink` or `gaming`. `extra` is optional: other numbers the proof already measured that moved (memory, requests, bundle size). Never add a measurement just for the chart.
-2. **Build it in Phase 6**, after the gaming audit: `node scripts/wish-viz.mjs <slug>` writes `.wish/<slug>/report.html`, a single self-contained file: before / after / ratio cards, the run drawn left to right as a step line (kept, reverted and rejected tries as different dots, ladder rungs as dashed lines), before/after bars for `extra`, and the table of tries. If `scripts/wish-viz.mjs` is missing, say so in one line and skip it.
+2. **Build it in Phase 6**, after the gaming audit: `node scripts/wish-viz.mjs <slug>` writes `.wish/<slug>/report.html`, a single self-contained file: before / after / ratio cards, the run drawn left to right as a step line (kept, reverted and rejected tries as different dots, ladder rungs as dashed lines), before/after bars for `extra`, and the table of tries. If `scripts/wish-viz.mjs` is missing, say so in one line, give `npx github:max-pantom/wish-kit --viz` to add it, and skip it.
 3. **If `runs.json` is missing** (a wish that ran before viz was on), `wish-viz.mjs` rebuilds it from the `log.md` rows; ladder rungs and `extra` are then left out. Tell the user that.
 4. **Open it only if asked**, with `--open`. List the file path under "Where things are".
 

@@ -17,12 +17,12 @@ Usage:
 
 Options:
   --agents <list>    comma-separated: claude,cursor,codex,opencode,windsurf,copilot,all
-                     (default: claude,cursor,codex)
+                     (default: the agents this repo already uses, claude if none)
   --mode quick|full  write default run mode to .wish.json
   --budget <n>       write default try budget (e.g. 20, 40, 60) to .wish.json
   --branch <prefix>  write branchPrefix (e.g. opt/, perf/) to .wish.json
   --worktree         always isolate wishes in a git worktree (.wish.json)
-  --viz              turn on the end-of-wish visual report by default (.wish.json)
+  --viz              install the visual report and turn it on by default (.wish.json)
   --no-ci            skip .github/workflows/wish-lock.yml
   --no-hook          skip the local commit-msg hook
   --no-cursor        skip Cursor files
@@ -51,7 +51,9 @@ const opts = {
   target: "",
 };
 
+let agentsSet = false;
 function applyAgents(list) {
+  agentsSet = true;
   opts.claude = false;
   opts.cursor = false;
   opts.agents = false;
@@ -170,6 +172,17 @@ if (!fs.existsSync(path.join(KIT_ROOT, "skills", "wish", "SKILL.md"))) {
 
 console.log(`Installing wish kit into ${target}`);
 
+// No --agents: install for the agents this repo already uses (claude if none), not all of them.
+if (!agentsSet) {
+  const has = (d) => fs.existsSync(path.join(target, d));
+  const c = has(".claude"), u = has(".cursor"), a = has(".agents"), w = has(".windsurf");
+  const none = !(c || u || a || w);
+  opts.claude = opts.claude && (c || none);
+  opts.cursor = opts.cursor && u;
+  opts.agents = a;
+  opts.windsurf = w;
+}
+
 const added = [];
 const track = (rel) => {
   if (!added.includes(rel)) added.push(rel);
@@ -226,8 +239,11 @@ if (opts.copilot) {
 
 copyFile("scripts/wish-lock-check.sh", "scripts/wish-lock-check.sh", true);
 copyFile("scripts/install-wish-lock-hooks.sh", "scripts/install-wish-lock-hooks.sh", true);
-copyFile("scripts/wish-viz.mjs", "scripts/wish-viz.mjs", true);
-copyFile("scripts/wish-viz-fonts.mjs", "scripts/wish-viz-fonts.mjs");
+// The visual report is opt-in: copy it only with --viz, or to update a copy that is already here.
+if (opts.viz || fs.existsSync(path.join(target, "scripts/wish-viz.mjs"))) {
+  copyFile("scripts/wish-viz.mjs", "scripts/wish-viz.mjs", true);
+  copyFile("scripts/wish-viz-fonts.mjs", "scripts/wish-viz-fonts.mjs");
+}
 track("scripts");
 
 if (opts.ci) {
