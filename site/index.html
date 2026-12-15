@@ -89,7 +89,10 @@
             <a href="#defaults"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">08</span>Defaults</span></a>
           </li>
           <li>
-            <a href="#credits"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">09</span>Credits</span></a>
+            <a href="#changelog"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">09</span>Changelog</span></a>
+          </li>
+          <li>
+            <a href="#credits"><span class="toc-cube" aria-hidden="true"></span><span class="toc-label"><span class="mono toc-num">10</span>Credits</span></a>
           </li>
         </ol>
       </div>
@@ -434,9 +437,27 @@
           </div>
         </section>
 
-        <!-- 09 CREDITS -->
+        <!-- 09 CHANGELOG -->
+        <section id="changelog" aria-labelledby="h-changelog">
+          <h2 id="h-changelog"><span class="mono n">09</span>Changelog</h2>
+          <p data-reveal>
+            <b>v0.2.0</b> <span class="mono">2026-12-15</span>. Update with <code>npx github:max-pantom/wish-kit</code>; it keeps your <code>.wish.json</code>.
+          </p>
+          <ul class="plain" data-reveal>
+            <li>An opt-in visual report of a finished run: add <code>viz</code> after <code>/wish</code>, or <code>/wish viz &lt;name&gt;</code> for an old wish. It uses a log scale when values span 50x or more.</li>
+            <li>The lock hook now works when <code>core.hooksPath</code> is outside the repo. Your shared hooks still run, untouched.</li>
+            <li>Every try is committed before it is measured, and every wish keeps a structured <code>runs.json</code>.</li>
+            <li>A default install is about 570 lines instead of 1,333. It installs only the agents your repo uses, and viz files only with <code>--viz</code>.</li>
+            <li>Measurement notes on the card (for example, reading response bodies alone changed timings by about 2x), and <code>.wish.json</code> is now documented.</li>
+          </ul>
+          <p data-reveal>
+            Full history: <a href="https://github.com/max-pantom/wish-kit/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">CHANGELOG.md</a>.
+          </p>
+        </section>
+
+        <!-- 10 CREDITS -->
         <section id="credits" aria-labelledby="h-credits">
-          <h2 id="h-credits"><span class="mono n">09</span>Credits</h2>
+          <h2 id="h-credits"><span class="mono n">10</span>Credits</h2>
           <p data-reveal>
             Wish is built on an idea from lauren (<a href="https://x.com/poteto" target="_blank" rel="noopener noreferrer">@poteto</a>), whose post <a href="https://x.com/poteto/status/2126754224843473374" target="_blank" rel="noopener noreferrer">"your prompts should feel a little delusional"</a> started it. The kit is our packaging. The method is hers.
           </p>
