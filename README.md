@@ -129,6 +129,16 @@ No `.wish.json` is fine: it is optional and lives in the repo root (not inside `
 
 ---
 
+## How a run is recorded
+
+- **Every try is committed before it is measured** (`wish(<slug>): try 4 WIP: <idea>`), so an interrupted run never leaves work only in the tree. Kept tries are reworded with their result; rejected ones are saved as patches in `.wish/<slug>/tries/` and reset. Resuming picks up an unfinished WIP try instead of starting over.
+- **`.wish/<slug>/runs.json`** is kept after every try, with or without viz: one headline metric plus any number of extras (FPS and load time, latency and memory). Tools read it instead of guessing at table columns. `.wish/<slug>/log.md` stays the human-readable log.
+- **Measurement notes.** Before locking the proof, the agent times the same work the cheap way and the way the proof does it, and writes down differences above 10% (for example "reading response bodies alone changed timings by about 2x") on the card, in the proof's header and in `wish.md`.
+- **`.wish.json`** is the optional repo-root file that sets this repo's defaults (mode, budget, branch prefix, worktree, viz) so nobody types them each run; the card says when a value came from it.
+- **Report scale.** The viz report uses a log scale automatically when values span 50x or more (set `"scale": "log"` or `"linear"` in `runs.json` to force one) and says which scale it used on the figure.
+
+---
+
 ## The proof lock
 
 Pushed hard, coding agents are great at accidentally cheating — loosening a tolerance, shrinking a fixture, or skipping an assertion.
@@ -138,7 +148,7 @@ Wish prevents that mechanically:
 - Locked paths default to `bench/` and `tests/locked/` (override with `WISH_LOCKED_PATHS`).
 - **Adding** a new proof file is allowed.
 - **Modifying, deleting, renaming, or changing the mode** of an existing locked file fails both the local `commit-msg` hook and GitHub Actions CI — unless a human includes `wish-lock: approved` in the commit message or PR description.
-- Teammates cloning your repo run `sh scripts/install-wish-lock-hooks.sh` once for local protection (it never overwrites an existing custom `commit-msg` hook or global `core.hooksPath`). CI enforces the lock on every push either way.
+- Teammates cloning your repo run `sh scripts/install-wish-lock-hooks.sh` once for local protection. It never edits, renames or overwrites anyone's hook file. If you use a shared or global `core.hooksPath` (a hooks folder outside the repo), it still enforces the lock: it makes a small folder inside `.git/` that runs the lock check and then runs your shared hooks unchanged, and points this clone's `core.hooksPath` at it (your global git config is not touched). `sh scripts/install-wish-lock-hooks.sh --remove` undoes that. CI enforces the lock on every push either way.
 
 ---
 
