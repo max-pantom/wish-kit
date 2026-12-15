@@ -1,0 +1,39 @@
+viz:demo:rc 0
+viz:demo 778f7839c2c22dcffe140ecc83322bd32af348ce2369ebdcf2f72e8383e7e927
+viz:heldout:rc 0
+viz:heldout ac2385b19d57eeebec1ea6aa9aa2872e90d56eb8c515998c330099cb622beb1b
+viz:old:rc 0
+viz:old 1eab68a47ce274e1e915e64d83bfb31576287ecb9d05607797a78f1da5f8fbc6
+viz:noarg:rc 0
+viz:noarg ac2385b19d57eeebec1ea6aa9aa2872e90d56eb8c515998c330099cb622beb1b
+viz:missing:rc 2
+files:1:bin:rc 0
+files:1:bin e0139bb8e5d079885b459d8e51f1302537faf319c43844c01c4c27ff30c71b75
+files:2:bin:rc 0
+files:2:bin e6b7d73a08370b9cd54d0f6bf4f035014b8be6ce1d9792e5a0b6826047c0648d
+files:3:bin:rc 0
+files:3:bin 7b67a0247d1c23bc77e100640d28b259120e944f54bd3e110616bc269262240c
+files:4:bin:rc 0
+files:4:bin 40fd48b393ec36a93a9455596cd67974c860ddf3293827bd58f9d7bb35af5eb9
+json:1:bin bbc103eaadd3ecdb67919840d64b4ae5fdea94b2ee029ff820534952f15e4a7f
+json:2:bin f41391c5a9f31f4a0e3bef2cbfee87a3f5b941135eb3dbe47bcb62a89d55e341
+json:3:bin 92072df399cb74703f8e86f450d552bc0bb01eeeb98a90985a1b7772c8fd0016
+badflag:bin 2
+skill:copy:bin ok
+files:1:sh:rc 0
+files:1:sh e0139bb8e5d079885b459d8e51f1302537faf319c43844c01c4c27ff30c71b75
+files:2:sh:rc 0
+files:2:sh e6b7d73a08370b9cd54d0f6bf4f035014b8be6ce1d9792e5a0b6826047c0648d
+files:3:sh:rc 0
+files:3:sh 7b67a0247d1c23bc77e100640d28b259120e944f54bd3e110616bc269262240c
+files:4:sh:rc 0
+files:4:sh 40fd48b393ec36a93a9455596cd67974c860ddf3293827bd58f9d7bb35af5eb9
+json:1:sh bbc103eaadd3ecdb67919840d64b4ae5fdea94b2ee029ff820534952f15e4a7f
+json:2:sh f41391c5a9f31f4a0e3bef2cbfee87a3f5b941135eb3dbe47bcb62a89d55e341
+json:3:sh 92072df399cb74703f8e86f450d552bc0bb01eeeb98a90985a1b7772c8fd0016
+badflag:sh 2
+skill:copy:sh ok
+skill:has:## Phase 6 ok
+skill:has:## Run modes ok
+skill:has:## Visual report ok
+skill:has:wish-lock: approved ok

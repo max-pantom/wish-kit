@@ -1,0 +1,11 @@
+{"title":"More requests per second","slug":"heldout","metric":"throughput","unit":"req/s","lowerIsBetter":false,"baseline":120,"final":1450,"lockSha":"0f1e2d3c4b",
+"rungs":[{"label":"2x","value":240},{"label":"10x","value":1200},{"label":"100x","value":12000}],
+"tries":[
+{"n":1,"idea":"connection pool","kind":"polish","before":120,"after":180,"equivalence":"PASS","kept":true},
+{"n":2,"idea":"prepared statements","kind":"polish","before":180,"after":175,"equivalence":"PASS","kept":false},
+{"n":3,"idea":"batch writes","kind":"polish","before":180,"after":410,"equivalence":"PASS","kept":true},
+{"n":4,"idea":"hardcode cached answers","kind":"gaming","before":410,"after":9000,"equivalence":"FAIL","kept":false},
+{"n":5,"idea":"async pipeline","kind":"rethink","before":410,"after":900,"equivalence":"PASS","kept":true},
+{"n":6,"idea":"drop auth check","kind":"polish","before":900,"after":1000,"equivalence":"FAIL","kept":false},
+{"n":7,"idea":"shard by tenant","kind":"rethink","before":900,"after":1450,"equivalence":"PASS","kept":true}],
+"extra":[{"name":"p99 latency","unit":"ms","before":840,"after":95,"lowerIsBetter":true},{"name":"cpu cores used","unit":"","before":2,"after":8,"lowerIsBetter":false},{"name":"errors","unit":"%","before":3.2,"after":0.1}]}
