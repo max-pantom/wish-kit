@@ -17,12 +17,12 @@ Usage:
 
 Options:
   --agents <list>    comma-separated: claude,cursor,codex,opencode,windsurf,copilot,all
-                     (default: claude,cursor,codex)
+                     (default: the agents this repo already uses, claude if none)
   --mode quick|full  write default run mode to .wish.json
   --budget <n>       write default try budget (e.g. 20, 40, 60) to .wish.json
   --branch <prefix>  write branchPrefix (e.g. opt/, perf/) to .wish.json
   --worktree         always isolate wishes in a git worktree (.wish.json)
-  --viz              turn on the end-of-wish visual report by default (.wish.json)
+  --viz              install the visual report and turn it on by default (.wish.json)
   --no-ci            skip .github/workflows/wish-lock.yml
   --no-hook          skip the local commit-msg hook
   --no-cursor        skip Cursor files

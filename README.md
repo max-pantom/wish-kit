@@ -34,12 +34,12 @@ npx github:max-pantom/wish-kit --agents all --mode quick --budget 25 --worktree
 
 | Flag | What it does |
 | --- | --- |
-| `--agents <list>` | Agents to install: `claude,cursor,codex,opencode,windsurf,copilot` or `all` (default: `claude,cursor,codex`) |
+| `--agents <list>` | Agents to install: `claude,cursor,codex,opencode,windsurf,copilot` or `all` (default: the agents your repo already uses (`.claude`, `.cursor`, `.agents`, `.windsurf`), or just Claude if none) |
 | `--mode quick\|full` | Write a default run mode into `.wish.json` |
 | `--budget <n>` | Set default try cap (e.g. `20`, `40`, `60`) in `.wish.json` |
 | `--branch <prefix>` | Set wish branch prefix (default: `wish/`) |
 | `--worktree` | Always run wishes in a sibling git worktree |
-| `--viz` | Turn on the end-of-wish visual report by default (`"viz": true`) |
+| `--viz` | Add the visual report (`scripts/wish-viz.mjs`, not installed otherwise) and turn it on by default (`"viz": true`) |
 | `--no-ci` | Skip `.github/workflows/wish-lock.yml` |
 | `--no-hook` | Skip the local `commit-msg` git hook |
 
@@ -113,13 +113,13 @@ A mode word typed after `/wish` always overrides `.wish.json` for that run.
 
 ### Visual report (opt-in)
 
-Off by default. Add the word `viz` (`/wish viz <goal>`, `/wish quick viz <goal>`) or set `"viz": true` in `.wish.json`, and when the wish finishes you get `.wish/<slug>/report.html`: one self-contained file with before / after / ratio, the run drawn left to right as a step line (kept, reverted and rejected tries, ladder rungs as dashed lines), bars for other numbers that moved, and the table of tries. It reads `.wish/<slug>/runs.json`, which the agent keeps while it works. Zero dependencies, light and dark, and no motion if you prefer reduced motion. Re-render any time with `node scripts/wish-viz.mjs <slug> --open` (no slug means the latest wish).
+Off by default. Add the word `viz` (`/wish viz <goal>`, `/wish quick viz <goal>`) or set `"viz": true` in `.wish.json`, and when the wish finishes you get `.wish/<slug>/report.html`: one self-contained file with before / after / ratio, the run drawn left to right as a step line (kept, reverted and rejected tries, ladder rungs as dashed lines), bars for other numbers that moved, and the table of tries. It reads `.wish/<slug>/runs.json`, which the agent keeps while it works. Zero dependencies, and no motion if you prefer reduced motion. It is not installed unless you pass `--viz` (a default install is about 500 lines and 32 KB; viz adds about 360 lines and 55 KB). Re-render any time with `node scripts/wish-viz.mjs <slug> --open` (no slug means the latest wish).
 
 **Already installed wish?** Re-run the installer, it updates in place and keeps your existing `.wish.json` (it only changes the flags you pass):
 
 ```sh
 npx github:max-pantom/wish-kit --viz          # update and turn viz on by default
-npx github:max-pantom/wish-kit                # update only; viz stays opt-in per run
+npx github:max-pantom/wish-kit                # update only; viz files are refreshed if you already have them
 ```
 
 No `.wish.json` is fine: it is optional and lives in the repo root (not inside `.wish/`). Without it you get `full` mode and viz off; type `viz` after `/wish` for a single run. A wish that finished before you updated can still get a report:
