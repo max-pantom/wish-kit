@@ -39,6 +39,7 @@ npx github:max-pantom/wish-kit --agents all --mode quick --budget 25 --worktree
 | `--budget <n>` | Set default try cap (e.g. `20`, `40`, `60`) in `.wish.json` |
 | `--branch <prefix>` | Set wish branch prefix (default: `wish/`) |
 | `--worktree` | Always run wishes in a sibling git worktree |
+| `--viz` | Turn on the end-of-wish visual report by default (`"viz": true`) |
 | `--no-ci` | Skip `.github/workflows/wish-lock.yml` |
 | `--no-hook` | Skip the local `commit-msg` git hook |
 
@@ -109,6 +110,19 @@ Commit a `.wish.json` file at the root of your repo to share defaults across you
 ```
 
 A mode word typed after `/wish` always overrides `.wish.json` for that run.
+
+### Visual report (opt-in)
+
+Off by default. Add the word `viz` (`/wish viz <goal>`, `/wish quick viz <goal>`) or set `"viz": true` in `.wish.json`, and when the wish finishes you get `.wish/<slug>/report.html`: one self-contained file with before / after / ratio, the run drawn left to right as a step line (kept, reverted and rejected tries, ladder rungs as dashed lines), bars for other numbers that moved, and the table of tries. It reads `.wish/<slug>/runs.json`, which the agent keeps while it works. Zero dependencies, light and dark, and no motion if you prefer reduced motion. Re-render any time with `node scripts/wish-viz.mjs <slug> --open` (no slug means the latest wish).
+
+**Already installed wish?** Re-run the installer, it updates in place and keeps your existing `.wish.json` (it only changes the flags you pass):
+
+```sh
+npx github:max-pantom/wish-kit --viz          # update and turn viz on by default
+npx github:max-pantom/wish-kit                # update only; viz stays opt-in per run
+```
+
+No `.wish.json` is fine: it is optional and lives in the repo root (not inside `.wish/`). Without it you get `full` mode and viz off; type `viz` after `/wish` for a single run. A wish that has no `runs.json` (finished before you updated) still renders: the report is rebuilt from `.wish/<slug>/log.md`.
 
 ---
 

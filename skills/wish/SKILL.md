@@ -116,6 +116,7 @@ Keep it to one screen:
 - **Diff summary:** files changed, lines added and removed, any new dependency.
 - **Risks:** anything fragile, platform-specific, or not covered by the proof.
 - **Gaming check:** what you found, or "none found" plus what you checked. Suggest the reviewer pass.
+- **Report:** if viz is on, the path of `.wish/<slug>/report.html`. If off, one line: "Add `viz` for a chart of this run."
 - **Where things are:** branch `wish/<slug>`, lock commit SHA, `.wish/<slug>/log.md`. Nothing is pushed or merged; that is the user's call.
 
 ## Run modes
@@ -145,14 +146,39 @@ Allowed values are `quick` and `full`. `dry` is per run only, because it never l
   "mode": "quick",
   "budget": "3 hours or 40 tries",
   "branchPrefix": "wish/",
-  "worktree": false
+  "worktree": false,
+  "viz": false
 }
 ```
 
 - `mode`: `"quick"` or `"full"` (default `"full"`). Overridden by a mode word typed after `/wish`.
 - `budget`: string or integer try count (e.g. `25` means `25 tries`; default `"3 hours or 40 tries"`). Shown on the full card and saved to `.wish/<slug>/wish.md`.
 - `branchPrefix`: prefix for the wish branch (default `"wish/"`, e.g. `"opt/"` creates `opt/<slug>`).
+- `viz`: `true` to build the visual report at the end of every wish (default `false`). See Visual report.
 - `worktree`: `true` to always isolate the wish in a sibling git worktree even when the main tree is clean (default `false`, which uses a worktree only when the tree is dirty).
+
+## Visual report (opt-in)
+
+Off by default. It is on only when the user types the word `viz` among the leading words (`/wish viz <ask>`, `/wish quick viz <ask>`) or `.wish.json` has `"viz": true`. When it is off, do none of this and never mention it except in the final report's one line: "Add `viz` for a chart of this run."
+
+When on:
+
+1. **Record as you go.** In addition to `.wish/<slug>/log.md`, keep `.wish/<slug>/runs.json` current after every try (kept or not). Shape, all numbers in one unit:
+
+   ```json
+   { "title": "...", "slug": "...", "metric": "load time", "unit": "ms", "lowerIsBetter": true,
+     "baseline": 3200, "final": 410, "lockSha": "<sha>",
+     "rungs": [{ "label": "2x", "value": 1600 }, { "label": "10x", "value": 320 }],
+     "tries": [{ "n": 1, "idea": "gzip assets", "kind": "polish", "before": 3200, "after": 2700, "equivalence": "PASS", "kept": true }],
+     "extra": [{ "name": "JS shipped", "unit": "KB", "before": 640, "after": 180 }] }
+   ```
+
+   `kind` is `polish`, `rethink` or `gaming`. `extra` is optional: other numbers the proof already measured that moved (memory, requests, bundle size). Never add a measurement just for the chart.
+2. **Build it in Phase 6**, after the gaming audit: `node scripts/wish-viz.mjs <slug>` writes `.wish/<slug>/report.html`, a single self-contained file: before / after / ratio cards, the run drawn left to right as a step line (kept, reverted and rejected tries as different dots, ladder rungs as dashed lines), before/after bars for `extra`, and the table of tries. If `scripts/wish-viz.mjs` is missing, say so in one line and skip it.
+3. **If `runs.json` is missing** (a wish that ran before viz was on), `wish-viz.mjs` rebuilds it from the `log.md` rows; ladder rungs and `extra` are then left out. Tell the user that.
+4. **Open it only if asked**, with `--open`. List the file path under "Where things are".
+
+The report is a view of data already in the log. It never changes what counts as a hit, and it is not part of the proof.
 
 ## Proof recipes (pick the one that fits the ask)
 

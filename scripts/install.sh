@@ -13,6 +13,7 @@
 #   --budget <n>       write default try budget (e.g. 20, 40, 60) to .wish.json
 #   --branch <prefix>  write branchPrefix (e.g. opt/, perf/) to .wish.json
 #   --worktree         always isolate wishes in a git worktree (.wish.json)
+#   --viz              turn on the end-of-wish visual report by default (.wish.json)
 #   --no-ci            skip .github/workflows/wish-lock.yml
 #   --no-hook          skip the local commit-msg hook
 #   --no-cursor        skip Cursor files
@@ -25,7 +26,7 @@ REPO_URL=${WISH_KIT_REPO:-https://github.com/max-pantom/wish-kit.git}
 ci=1; hook=1
 inst_claude=1; inst_cursor=1; inst_agents=1; inst_windsurf=0; inst_copilot=0
 agents_set=0
-mode=""; budget=""; branch=""; worktree=0; target=""
+mode=""; budget=""; branch=""; worktree=0; viz=0; target=""
 expect=""
 
 apply_agents() {
@@ -80,6 +81,7 @@ for a in "$@"; do
     --agents) expect=agents ;;
     --agents=*) val=${a#--agents=}; apply_agents "$val"; agents_set=1 ;;
     --worktree) worktree=1 ;;
+    --viz) viz=1 ;;
     --no-ci) ci=0 ;;
     --no-hook) hook=0 ;;
     --no-cursor) inst_cursor=0 ;;
@@ -154,7 +156,7 @@ fi
 
 # Lock check script and hook installer.
 mkdir -p scripts
-cp "$kit/scripts/wish-lock-check.sh" "$kit/scripts/install-wish-lock-hooks.sh" scripts/
+cp "$kit/scripts/wish-lock-check.sh" "$kit/scripts/install-wish-lock-hooks.sh" "$kit/scripts/wish-viz.mjs" "$kit/scripts/wish-viz-fonts.mjs" scripts/
 chmod +x scripts/wish-lock-check.sh scripts/install-wish-lock-hooks.sh
 add_path scripts
 
@@ -182,7 +184,7 @@ fi
 add_path .gitignore
 
 # Write .wish.json if any config flag was set.
-if [ -n "$mode" ] || [ -n "$budget" ] || [ -n "$branch" ] || [ "$worktree" = 1 ]; then
+if [ -n "$mode" ] || [ -n "$budget" ] || [ -n "$branch" ] || [ "$worktree" = 1 ] || [ "$viz" = 1 ]; then
   json="{"
   sep=" "
   if [ -n "$mode" ]; then
@@ -202,10 +204,30 @@ if [ -n "$mode" ] || [ -n "$budget" ] || [ -n "$branch" ] || [ "$worktree" = 1 ]
     json="${json}${sep}\"worktree\": true"
     sep=", "
   fi
+  if [ "$viz" = 1 ]; then
+    json="${json}${sep}\"viz\": true"
+    sep=", "
+  fi
   json="${json} }"
-  printf '%s\n' "$json" > .wish.json
-  echo "Wrote .wish.json: $json"
-  add_path .wish.json
+  if [ -f .wish.json ]; then
+    # Keep the settings already there; only the flags given now are changed.
+    if command -v node >/dev/null 2>&1; then
+      WISH_NEW="$json" node -e '
+        const fs = require("fs");
+        let old = {};
+        try { old = JSON.parse(fs.readFileSync(".wish.json", "utf8")); } catch { console.error("install.sh: .wish.json is not valid JSON; left alone"); process.exit(3); }
+        const merged = { ...old, ...JSON.parse(process.env.WISH_NEW) };
+        fs.writeFileSync(".wish.json", JSON.stringify(merged) + "\n");
+        console.log("Updated .wish.json: " + JSON.stringify(merged));
+      ' && add_path .wish.json || echo "Left .wish.json as it was. Add by hand: $json"
+    else
+      echo "Left your .wish.json as it was (node not found to merge). Add by hand: $json"
+    fi
+  else
+    printf '%s\n' "$json" > .wish.json
+    echo "Wrote .wish.json: $json"
+    add_path .wish.json
+  fi
 fi
 
 if [ "$hook" = 1 ]; then sh scripts/install-wish-lock-hooks.sh; fi

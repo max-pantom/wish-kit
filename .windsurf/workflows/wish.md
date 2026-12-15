@@ -6,7 +6,7 @@ Follow the `wish` skill. Read it from `.agents/skills/wish/SKILL.md`, `.claude/s
 
 The rough ask is whatever the user typed after `/wish`. If empty, ask in one line what to improve, then continue.
 
-The first word may be a run mode: `quick` (short card, one-key Accept), `full` (default, the whole card), or `dry` (show the card, change nothing, never lock). Strip the mode word from the ask. No mode word uses `mode` in `.wish.json` (`quick` or `full`) if present, otherwise `full`.
+The first word may be a run mode: `quick` (short card, one-key Accept), `full` (default, the whole card), or `dry` (show the card, change nothing, never lock). Strip the mode word from the ask. No mode word uses `mode` in `.wish.json` (`quick` or `full`) if present, otherwise `full`. Separately, the word `viz` anywhere among the leading words turns on the visual report for this run (see the Visual report section of the skill); strip it too. It is off unless `viz` is typed or `"viz": true` is in `.wish.json`.
 
 If no skill file exists:
 1. Measure the baseline read-only. If the ask is vague, propose 2–3 measurable wishes and let the user pick.

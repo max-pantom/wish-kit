@@ -22,6 +22,7 @@ Options:
   --budget <n>       write default try budget (e.g. 20, 40, 60) to .wish.json
   --branch <prefix>  write branchPrefix (e.g. opt/, perf/) to .wish.json
   --worktree         always isolate wishes in a git worktree (.wish.json)
+  --viz              turn on the end-of-wish visual report by default (.wish.json)
   --no-ci            skip .github/workflows/wish-lock.yml
   --no-hook          skip the local commit-msg hook
   --no-cursor        skip Cursor files
@@ -46,6 +47,7 @@ const opts = {
   budget: "",
   branch: "",
   worktree: false,
+  viz: false,
   target: "",
 };
 
@@ -134,6 +136,8 @@ for (let i = 0; i < args.length; i++) {
     applyAgents(a.slice(9));
   } else if (a === "--worktree") {
     opts.worktree = true;
+  } else if (a === "--viz") {
+    opts.viz = true;
   } else if (a === "--no-ci") {
     opts.ci = false;
   } else if (a === "--no-hook") {
@@ -222,6 +226,8 @@ if (opts.copilot) {
 
 copyFile("scripts/wish-lock-check.sh", "scripts/wish-lock-check.sh", true);
 copyFile("scripts/install-wish-lock-hooks.sh", "scripts/install-wish-lock-hooks.sh", true);
+copyFile("scripts/wish-viz.mjs", "scripts/wish-viz.mjs", true);
+copyFile("scripts/wish-viz-fonts.mjs", "scripts/wish-viz-fonts.mjs");
 track("scripts");
 
 if (opts.ci) {
@@ -252,16 +258,31 @@ if (!/^\.wish\//m.test(existingIgnore)) {
 track(".gitignore");
 
 // Write .wish.json if any config option was provided
-if (opts.mode || opts.budget || opts.branch || opts.worktree) {
+if (opts.mode || opts.budget || opts.branch || opts.worktree || opts.viz) {
   const cfg = {};
   if (opts.mode) cfg.mode = opts.mode;
   if (opts.budget) cfg.budget = opts.budget;
   if (opts.branch) cfg.branchPrefix = opts.branch;
   if (opts.worktree) cfg.worktree = true;
-  const json = JSON.stringify(cfg);
-  fs.writeFileSync(path.join(target, ".wish.json"), `${json}\n`, "utf8");
-  console.log(`Wrote .wish.json: ${json}`);
-  track(".wish.json");
+  if (opts.viz) cfg.viz = true;
+  const cfgPath = path.join(target, ".wish.json");
+  let merged = cfg;
+  let verb = "Wrote";
+  if (fs.existsSync(cfgPath)) {
+    try {
+      merged = { ...JSON.parse(fs.readFileSync(cfgPath, "utf8")), ...cfg };
+      verb = "Updated";
+    } catch {
+      merged = null;
+      console.log(`.wish.json is not valid JSON; left alone. Add by hand: ${JSON.stringify(cfg)}`);
+    }
+  }
+  if (merged) {
+    const json = JSON.stringify(merged);
+    fs.writeFileSync(cfgPath, `${json}\n`, "utf8");
+    console.log(`${verb} .wish.json: ${json}`);
+    track(".wish.json");
+  }
 }
 
 if (opts.hook) {
