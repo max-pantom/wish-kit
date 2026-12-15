@@ -112,6 +112,16 @@ fi
 cd "$target"
 echo "Installing wish kit into $target"
 
+# No --agents: install for the agents this repo already uses (claude if none), not all of them.
+if [ "$agents_set" = 0 ]; then
+  c=0; u=0; a=0; w=0
+  [ -d .claude ] && c=1; [ -d .cursor ] && u=1; [ -d .agents ] && a=1; [ -d .windsurf ] && w=1
+  [ $((c + u + a + w)) = 0 ] && c=1
+  [ "$inst_claude" = 1 ] && inst_claude=$c
+  [ "$inst_cursor" = 1 ] && inst_cursor=$u
+  inst_agents=$a; inst_windsurf=$w
+fi
+
 added=""
 add_path() {
   case " $added " in *" $1 "*) ;; *) added="$added $1" ;; esac
@@ -156,8 +166,12 @@ fi
 
 # Lock check script and hook installer.
 mkdir -p scripts
-cp "$kit/scripts/wish-lock-check.sh" "$kit/scripts/install-wish-lock-hooks.sh" "$kit/scripts/wish-viz.mjs" "$kit/scripts/wish-viz-fonts.mjs" scripts/
+cp "$kit/scripts/wish-lock-check.sh" "$kit/scripts/install-wish-lock-hooks.sh" scripts/
 chmod +x scripts/wish-lock-check.sh scripts/install-wish-lock-hooks.sh
+# The visual report is opt-in: copy it only with --viz, or to update a copy that is already here.
+if [ "$viz" = 1 ] || [ -f scripts/wish-viz.mjs ]; then
+  cp "$kit/scripts/wish-viz.mjs" "$kit/scripts/wish-viz-fonts.mjs" scripts/
+fi
 add_path scripts
 
 # CI.
