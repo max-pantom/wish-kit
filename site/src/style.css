@@ -746,3 +746,7 @@ html[data-motion="off"] .ln.in { animation: none; }
 .toc-toggle[aria-expanded="true"] { z-index: 80; background: #000; color: #fff; border-color: #fff; box-shadow: 2px 2px 0 #fff; }
 [hidden] { display: none !important; }
 .measuring, .measuring * { transition: none !important; animation: none !important; }
+
+/* changelog page */
+.sub-h { margin-top: 1.6rem !important; font-size: 0.625rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); font-weight: 400; }
+.menubar a[aria-current="page"] { background: var(--ink); color: #fff; }

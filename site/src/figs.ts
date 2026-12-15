@@ -787,7 +787,79 @@ function defaults(): Fig {
   };
 }
 
-export const FIGS: Record<string, () => Fig> = { hero, loop, card, modes, lock, ladder, install, defaults };
+/* ------------------------------------------------------------------ 9. the visual report (log -> runs.json -> report) */
+function viz(): Fig {
+  const iso = new Iso(250, 330, 0.96, -22);
+  const w = 176;
+  const d = 118;
+  const plates = [
+    { id: "log", name: "LOG.MD", side: "r" as const },
+    { id: "runs", name: "RUNS.JSON", side: "l" as const },
+    { id: "report", name: "REPORT.HTML", side: "r" as const },
+  ];
+  let guides = "";
+  let s = `<g class="stage">`;
+  plates.forEach((L, i) => {
+    const v = iso.v(0, 0, i * 78);
+    const z = i * 6;
+    let inner = box(iso, 0, 0, z, w, d, 5, { cls: i === 2 ? "acc-soft" : "" });
+    const top = z + 5;
+    if (L.id === "log") {
+      // rows of a plain log table
+      let rows = "";
+      [0.9, 0.72, 0.84, 0.55, 0.78, 0.4].forEach((k, r) => {
+        rows += stripe(16, 16 + r * 15, (w - 32) * k) + stripe(16, 22 + r * 15, 5, 1.2);
+      });
+      inner += onPlane(iso, [0, 0, top], [1, 0, 0], [0, 1, 0], rows);
+    } else if (L.id === "runs") {
+      // the structured twin: braces and a few keyed lines
+      inner += onPlane(
+        iso,
+        [0, 0, top],
+        [1, 0, 0],
+        [0, 1, 0],
+        `<text x="18" y="${f(d / 2 + 12)}" font-size="46" class="num">{ }</text>` +
+          stripe(84, 28, 64) + stripe(84, 44, 48) + stripe(84, 60, 70) + stripe(84, 76, 40),
+      );
+    } else {
+      // the report: a title bar, a rung level and blocks rising left to right
+      inner += onPlane(
+        iso,
+        [0, 0, top],
+        [1, 0, 0],
+        [0, 1, 0],
+        `<rect x="8" y="8" width="${w - 16}" height="13" class="ink-o"/>` + stripe(12, 11, 34, 1.2) + stripe(12, 15, 22, 1.2) + stripe(12, 18.4, 28, 1.2),
+      );
+      const heights = [66, 44, 44, 26, 10];
+      heights.forEach((h, k) => {
+        inner += box(iso, 20 + k * 30, 48, top, 21, 21, h, { cls: k === 4 ? "acc" : k === 2 ? "ghostbox" : "" });
+      });
+      const ra = iso.p(14, 78, top + 36);
+      const rb = iso.p(w - 12, 78, top + 36);
+      inner += pline([ra, rb], "hid");
+    }
+    const edgeR = rightmost([iso.p(w, 0, top), iso.p(w, d, top)]);
+    const edgeL = leftmost([iso.p(0, 0, top), iso.p(0, d, top)]);
+    inner += L.side === "r" ? lab(edgeR, L.name, edgeR[0] + 40, edgeR[1] + 2, "r") : lab(edgeL, L.name, edgeL[0] - 40, edgeL[1] + 2, "l");
+    guides += guide(iso.p(w, d, z), v, i);
+    s += part(i, v, inner, L.id);
+  });
+  s += "</g>";
+  s = s.replace('<g class="stage">', `<g class="stage">${guides}`);
+  return {
+    id: "viz",
+    no: "FIG.009",
+    tag: "THE VISUAL REPORT",
+    color: "#2748ff",
+    rest: 0.95,
+    hov: 1.12,
+    title: "Three stacked layers: the run log, runs.json and the report",
+    desc: "A plain log table, the structured runs.json built from it, and on top the report page with blocks rising from the baseline toward a dashed target level.",
+    svg: s,
+  };
+}
+
+export const FIGS: Record<string, () => Fig> = { hero, loop, card, modes, lock, ladder, install, defaults, viz };
 export const frame = { W, H };
 void pts;
 void cls;

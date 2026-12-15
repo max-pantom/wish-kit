@@ -103,11 +103,12 @@ curl -fsSL https://raw.githubusercontent.com/max-pantom/wish-kit/main/scripts/in
 \`\`\`
 
 ### Customization flags
-- \`--agents claude,cursor,codex,opencode,windsurf,copilot\` (or \`all\`; default: \`claude,cursor,codex\`)
+- \`--agents claude,cursor,codex,opencode,windsurf,copilot\` (or \`all\`; default: the agents the repo already uses, Claude if none)
 - \`--mode quick|full\` — default run mode in \`.wish.json\`
 - \`--budget <n>\` — default try cap (e.g. \`20\`, \`40\`, \`60\`, \`100\`) in \`.wish.json\`
 - \`--branch <prefix>\` — wish branch prefix (default \`wish/\`) in \`.wish.json\`
 - \`--worktree\` — always run wishes in a sibling git worktree
+- \`--viz\` — add the opt-in visual report (\`scripts/wish-viz.mjs\`) and turn it on by default
 - \`--no-ci\` — skip \`.github/workflows/wish-lock.yml\`
 - \`--no-hook\` — skip local \`commit-msg\` git hook
 
