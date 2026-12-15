@@ -9,7 +9,7 @@ The rough ask is: $ARGUMENTS
 
 If that is empty, ask me in one line what to improve, then continue.
 
-The first word of the ask may be a run mode: `quick` (short card, one-key Accept), `full` (default, the whole card) or `dry` (show the card, change nothing, never lock). Strip the mode word from the ask. No mode word means the `mode` in `.wish.json` at the repo root (`quick` or `full`) if that file exists, otherwise full. Separately, the word `viz` anywhere among the leading words turns on the visual report for this run (see the Visual report section of the skill); strip it too. It is off unless `viz` is typed or `"viz": true` is in `.wish.json`.
+The first word of the ask may be a run mode: `quick` (short card, one-key Accept), `full` (default, the whole card) or `dry` (show the card, change nothing, never lock). Strip the mode word from the ask. No mode word means the `mode` in `.wish.json` at the repo root (`quick` or `full`) if that file exists, otherwise full. Separately, the word `viz` anywhere among the leading words turns on the visual report for this run (see the Visual report section of the skill); strip it too. It is off unless `viz` is typed or `"viz": true` is in `.wish.json`. If the leading words are `viz <slug>` and `<slug>` is an existing folder in `.wish/` with no ask after it, this is a report-only request: follow "Report on a finished wish" in the skill and do nothing else.
 
 If no skill file exists, do this:
 1. Measure the baseline read-only. If the ask is vague, propose 2 or 3 measurable wishes and let me pick.

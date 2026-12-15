@@ -178,6 +178,8 @@ When on:
 3. **If `runs.json` is missing** (a wish that ran before viz was on), `wish-viz.mjs` rebuilds it from the `log.md` rows; ladder rungs and `extra` are then left out. Tell the user that.
 4. **Open it only if asked**, with `--open`. List the file path under "Where things are".
 
+**Report on a finished wish.** `/wish viz <slug>`, where `<slug>` is a folder that already exists in `.wish/` and no new ask follows, means: make the report for that old wish and nothing else. No Phase 1 to 6, no branch, no lock, no code changes. Read `.wish/<slug>/wish.md` (title, metric, unit, baseline, ladder rungs) and `.wish/<slug>/log.md` (every try), write `.wish/<slug>/runs.json` from them in the shape above, then run `node scripts/wish-viz.mjs <slug>` and give the path. Only use numbers that are in those files; if the final value or a rung is not recorded, leave it out and say so. If `.wish/<slug>/` does not exist, list the folders that do and ask which one. Offer `--open`.
+
 The report is a view of data already in the log. It never changes what counts as a hit, and it is not part of the proof.
 
 ## Proof recipes (pick the one that fits the ask)

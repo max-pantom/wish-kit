@@ -122,7 +122,10 @@ npx github:max-pantom/wish-kit --viz          # update and turn viz on by defaul
 npx github:max-pantom/wish-kit                # update only; viz stays opt-in per run
 ```
 
-No `.wish.json` is fine: it is optional and lives in the repo root (not inside `.wish/`). Without it you get `full` mode and viz off; type `viz` after `/wish` for a single run. A wish that has no `runs.json` (finished before you updated) still renders: the report is rebuilt from `.wish/<slug>/log.md`.
+No `.wish.json` is fine: it is optional and lives in the repo root (not inside `.wish/`). Without it you get `full` mode and viz off; type `viz` after `/wish` for a single run. A wish that finished before you updated can still get a report:
+
+- `/wish viz <slug>` (for example `/wish viz faster-export`): the agent reads that wish's card and log, fills in the rungs and title, and builds the full report. It changes no code and locks nothing.
+- or `node scripts/wish-viz.mjs <slug>`: no agent, a plainer chart rebuilt from `.wish/<slug>/log.md` only (no rungs, no extra figures).
 
 ---
 
