@@ -28,29 +28,48 @@ if (!target) {
 const src = target.endsWith(".json") ? resolve(target) : resolve(".wish", target, "runs.json");
 const dir = dirname(src);
 
-// Rebuild runs.json from log.md for wishes that finished without one (for example, before viz existed).
-// log.md rows look like:  | # | idea | polish or rethink | before -> after | equivalence | kept |
+// Rebuild runs.json from log.md for wishes that finished without one. Columns are found by their header
+// (kind, equivalence, kept), so extra columns are fine. A metric is a "before -> after" cell, or a pair of
+// "<name> before" / "<name> after" columns. The first metric is the headline; any others become "also moved".
 function fromLog(logPath, slug) {
-  const num1 = (t) => {
-    const m = String(t).replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
-    return m ? parseFloat(m[0]) : NaN;
-  };
-  const tries = [];
-  let unit = "";
+  const num1 = (t) => parseFloat(String(t).replace(/,/g, "").match(/-?\d+(?:\.\d+)?/)?.[0]);
+  const unitOf = (t) => (String(t).match(/\d\s*([a-zA-Zµ%/]+)\s*$/) || [])[1] ?? "";
+  const arrow = /→|->|=>/;
+  let head = [];
+  const rows = [];
   for (const line of readFileSync(logPath, "utf8").split("\n")) {
-    if (!line.trim().startsWith("|")) continue;
+    if (!line.trim().startsWith("|") || /^[\s:|-]+$/.test(line)) continue;
     const c = line.split("|").slice(1, -1).map((x) => x.trim());
-    if (c.length < 5 || !/^\d+$/.test(c[0])) continue;
-    const [b, a] = c[3].split(/→|->|=>/);
-    if (a === undefined) continue;
-    if (!unit) unit = (b.match(/\d\s*([a-zA-Zµ%/]+)\s*$/) || [])[1] ?? "";
-    const kindCell = c[2].toLowerCase();
-    const gaming = /gaming/.test(kindCell) || /gaming/i.test(c.join(" "));
-    tries.push({ n: +c[0], idea: c[1], kind: gaming ? "gaming" : /rethink/.test(kindCell) ? "rethink" : "polish", before: num1(b), after: num1(a), equivalence: /fail/i.test(c[4]) ? "FAIL" : /pass/i.test(c[4]) ? "PASS" : c[4], kept: /^(y|yes|kept|true|✓|x)/i.test(c[5] ?? "") });
+    if (/^\d+$/.test(c[0])) rows.push(c);
+    else if (!rows.length) head = c.map((x) => x.toLowerCase());
   }
-  if (!tries.length) return null;
+  if (!rows.length) return null;
+  const col = (re, dflt) => (head.findIndex((h) => re.test(h)) + 1 || dflt + 1) - 1;
+  const [iKind, iEq, iKept] = [col(/polish|rethink|kind|type/, 2), col(/equiv/, 4), col(/kept|keep|result/, 5)];
+  const metrics = [];
+  for (let j = 2; j < rows[0].length; j++) {
+    const k = j;
+    if ([iKind, iEq, iKept].includes(k)) continue;
+    if (arrow.test(rows[0][k])) metrics.push({ name: head[k] || "result", of: (c) => (c[k] ?? "").split(arrow) });
+    else if (/before|from|old/.test(head[k] ?? "") && /after|to|new/.test(head[k + 1] ?? "")) {
+      metrics.push({ name: head[k].replace(/\b(before|from|old)\b/, "").trim() || "result", of: (c) => [c[k], c[k + 1]] });
+      j++;
+    }
+  }
+  if (!metrics.length) return null;
+  const tries = rows.map((c) => {
+    const [b, a] = metrics[0].of(c);
+    const gaming = /gaming/i.test(c.join(" "));
+    return { n: +c[0], idea: c[1], kind: gaming ? "gaming" : /rethink/i.test(c[iKind]) ? "rethink" : "polish", before: num1(b), after: num1(a), equivalence: /fail/i.test(c[iEq]) ? "FAIL" : /pass/i.test(c[iEq]) ? "PASS" : c[iEq], kept: /^(y|yes|kept|true|✓|x)/i.test(c[iKept] ?? "") };
+  });
+  const keptRows = rows.filter((c, i) => tries[i].kept);
+  const extra = metrics.slice(1).map((m) => {
+    const before = num1(m.of(rows[0])[0]);
+    const after = num1(m.of(keptRows.at(-1) ?? rows.at(-1))[1]);
+    return { name: m.name, unit: unitOf(m.of(rows[0])[0]), before, after, lowerIsBetter: after <= before };
+  });
   const lowerIsBetter = tries.filter((t) => t.kept).every((t) => t.after <= t.before);
-  return { slug, title: slug, metric: "result", unit, lowerIsBetter, baseline: tries[0].before, tries };
+  return { slug, title: slug, metric: metrics[0].name === "result" ? "result" : metrics[0].name, unit: unitOf(metrics[0].of(rows[0])[0]), lowerIsBetter, baseline: tries[0].before, tries, extra };
 }
 
 let d;
@@ -67,7 +86,7 @@ if (existsSync(src)) {
     console.error(`wish-viz: ${src} is missing and ${join(dir, "log.md")} has no try rows I can read`);
     process.exit(2);
   }
-  console.log("wish-viz: no runs.json, rebuilt from log.md (no ladder rungs or extra metrics)");
+  console.log("wish-viz: no runs.json, rebuilt from log.md (no ladder rungs)");
 } else {
   console.error(`wish-viz: ${src} not found`);
   process.exit(2);
@@ -155,6 +174,12 @@ let cur = d.baseline;
 for (const t of tries) if (t.kept && typeof t.after === "number") cur = t.after;
 const final = typeof d.final === "number" ? d.final : cur;
 const ratio = low ? d.baseline / final : final / d.baseline;
+// Height scale: log when the plotted values span 50x or more (a linear axis would flatten the early gains).
+// Force with "scale": "log" or "linear" in runs.json.
+const plotted = [d.baseline, final, ...tries.map((t) => t.after), ...(d.rungs ?? []).map((r) => r.value)].filter((v) => v > 0);
+const vmin = Math.min(...plotted);
+const useLog = d.scale === "log" || (d.scale !== "linear" && Math.max(...plotted) / vmin >= 50);
+const scaleNote = useLog ? "log scale" : "linear scale";
 const rungs = (Array.isArray(d.rungs) ? d.rungs : []).filter((r) => typeof r.value === "number");
 const isHit = (r) => (low ? final <= r.value : final >= r.value);
 const hit = rungs.filter(isHit);
@@ -171,7 +196,7 @@ function runFigure() {
   const total = N * step;
   const vmax = Math.max(d.baseline, final, ...rungs.map((r) => r.value), ...tries.map((t) => t.after).filter((v) => typeof v === "number")) || 1;
   const H = 175;
-  const hz = (v) => Math.max(2, (v / vmax) * H);
+  const hz = (v) => Math.max(2, useLog ? (v > 0 ? (H * Math.log(v / (vmin / 2))) / Math.log(vmax / (vmin / 2)) : 0) : (v / vmax) * H);
 
   // floor with tick marks
   let s = poly([iso.p(-14, -12, 0), iso.p(total + 4, -12, 0), iso.p(total + 4, bd + 12, 0), iso.p(-14, bd + 12, 0)], "floor");
@@ -222,10 +247,10 @@ function runFigure() {
   const right = rightLabels.map((l) => lab(l.anchor, l.text, maxAnchorX + 40, l.ty, "r", l.cls, iso)).join("");
   const axis = (() => {
     const a = iso.p(total / 2, bd + 38, 0);
-    return `<text class="sub" x="${f1(a[0])}" y="${f1(a[1] + 4)}" text-anchor="middle">tries →</text>`;
+    return `<text class="sub" x="${f1(a[0])}" y="${f1(a[1] + 4)}" text-anchor="middle">tries →</text><text class="sub" x="${f1(a[0])}" y="${f1(a[1] + 18)}" text-anchor="middle">height: ${scaleNote}</text>`;
   })();
-  const vb = iso.box(10, 22).map(f1).join(" ");
-  return `<svg viewBox="${vb}" role="group" aria-label="Isometric chart: ${esc(d.metric ?? "metric")} across ${tries.length} tries, ${withUnit(d.baseline, unit)} to ${withUnit(final, unit)}">${s}${boxes}${rungSvg}${best}${left}${right}${axis}</svg>`;
+  const vb = iso.box(10, 36).map(f1).join(" ");
+  return `<svg viewBox="${vb}" role="group" aria-label="Isometric chart (${scaleNote}): ${esc(d.metric ?? "metric")} across ${tries.length} tries, ${withUnit(d.baseline, unit)} to ${withUnit(final, unit)}">${s}${boxes}${rungSvg}${best}${left}${right}${axis}</svg>`;
 }
 
 // ------------------------------------------------------------------ figure 02+: other numbers that moved, one accent each
@@ -329,7 +354,7 @@ const html = `<!doctype html>
 <div class="win tile hero"><span class="n">${Number.isFinite(ratio) ? times(ratio) : "—"}</span><span class="l">${low ? "faster / smaller" : "higher"}</span></div>
 </div>
 <h2>The run</h2>
-<figure class="fig"><div class="win"><div class="title"><span>${esc(d.metric ?? "metric")} by try</span><span class="mono">FIG. 01</span></div><div class="frame" style="border:0">${runFigure()}</div></div>
+<figure class="fig"><div class="win"><div class="title"><span>${esc(d.metric ?? "metric")} by try · ${scaleNote}</span><span class="mono">FIG. 01</span></div><div class="frame" style="border:0">${runFigure()}</div></div>
 <div class="status" id="read" aria-live="polite" data-d="Hover or focus a block to read its try."></div>
 <div class="legend"><span><i></i>kept</span><span><i class="g"></i>reverted</span><span><i class="r"></i>rejected (gaming or equivalence fail)</span><span>solid line: best so far</span></div>
 <figcaption><span class="cap-no">01</span>Each block is one try, left to right. The line follows the best result so far; dashed levels are the ladder rungs.</figcaption></figure>
