@@ -1,20 +1,8 @@
 #!/usr/bin/env node
-// wish-viz: turn .wish/<slug>/runs.json into one self-contained report.html,
-// drawn in the wish illustration style (isometric line art, one accent per figure,
-// early-Mac chrome, Commit Mono + Geist). Zero dependencies. Opt-in: the skill only calls it when viz is on.
-//
-//   node scripts/wish-viz.mjs                   latest wish in .wish/
-//   node scripts/wish-viz.mjs <slug>            read .wish/<slug>/runs.json, write report.html next to it
-//   node scripts/wish-viz.mjs <path/runs.json>  same, explicit path
-//   add --open to open the report in the default browser
-//
-// runs.json (all numbers in one unit):
-// { "title": "Faster export", "slug": "faster-export", "metric": "export time", "unit": "s",
-//   "lowerIsBetter": true, "baseline": 41.2, "final": 9.1, "lockSha": "abc1234",
-//   "rungs": [{ "label": "2x", "value": 20.6 }],
-//   "tries": [{ "n": 1, "idea": "stream rows", "kind": "polish|rethink|gaming",
-//               "before": 41.2, "after": 30.5, "equivalence": "PASS", "kept": true }],
-//   "extra": [{ "name": "peak memory", "unit": "MB", "before": 900, "after": 310, "lowerIsBetter": true }] }
+// wish-viz: .wish/<slug>/runs.json (or log.md) -> one self-contained report.html, in the wish illustration style.
+// Usage: node scripts/wish-viz.mjs [slug|path/to/runs.json] [--open]   (no slug: latest wish). Docs: README, skills/wish/SKILL.md.
+// runs.json: { title, slug, metric, unit, lowerIsBetter, baseline, final, lockSha, rungs: [{label, value}],
+//   tries: [{n, idea, kind: polish|rethink|gaming, before, after, equivalence, kept}], extra: [{name, unit, before, after, lowerIsBetter}] }
 
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { resolve, dirname, join, basename } from "node:path";
@@ -104,6 +92,7 @@ const num = (v) => {
   const a = Math.abs(v);
   return String(Number(v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : 2)));
 };
+const times = (r) => (r >= 10 ? r.toFixed(0) : r.toFixed(1)) + "x";
 const withUnit = (v, u) => `${num(v)}${u ? " " + u : ""}`;
 
 // Isometric projection, same maths as the site's iso.ts: 30 degrees, y down, z up, with a yaw about z.
@@ -122,6 +111,12 @@ class Iso {
     const q = [(xr - yr) * C, (xr + yr) * 0.5 - z];
     this.grow(q[0], q[1]);
     return q;
+  }
+  /** viewBox [x, y, w, h] around everything drawn, with padding above and below. */
+  box(top, bottom) {
+    this.grow(this.min[0] - 10, this.min[1] - top);
+    this.grow(this.max[0] + 10, this.max[1] + bottom);
+    return [this.min[0], this.min[1], this.max[0] - this.min[0], this.max[1] - this.min[1]];
   }
   grow(x, y) {
     this.min = [Math.min(this.min[0], x), Math.min(this.min[1], y)];
@@ -229,11 +224,8 @@ function runFigure() {
     const a = iso.p(total / 2, bd + 38, 0);
     return `<text class="sub" x="${f1(a[0])}" y="${f1(a[1] + 4)}" text-anchor="middle">tries →</text>`;
   })();
-  iso.grow(iso.min[0] - 10, iso.min[1] - 10);
-  iso.grow(iso.max[0] + 10, iso.max[1] + 22);
-  const [x0, y0] = iso.min;
-  const [x1, y1] = iso.max;
-  return `<svg viewBox="${f1(x0)} ${f1(y0)} ${f1(x1 - x0)} ${f1(y1 - y0)}" role="group" aria-label="Isometric chart: ${esc(d.metric ?? "metric")} across ${tries.length} tries, ${withUnit(d.baseline, unit)} to ${withUnit(final, unit)}">${s}${boxes}${rungSvg}${best}${left}${right}${axis}</svg>`;
+  const vb = iso.box(10, 22).map(f1).join(" ");
+  return `<svg viewBox="${vb}" role="group" aria-label="Isometric chart: ${esc(d.metric ?? "metric")} across ${tries.length} tries, ${withUnit(d.baseline, unit)} to ${withUnit(final, unit)}">${s}${boxes}${rungSvg}${best}${left}${right}${axis}</svg>`;
 }
 
 // ------------------------------------------------------------------ figure 02+: other numbers that moved, one accent each
@@ -251,13 +243,11 @@ function extraFigure(e, idx) {
   const b = iso.p(w + 28 + w / 2, w / 2, hz(e.after));
   s += lab(a, `before ${withUnit(e.before, e.unit)}`, a[0] - 30, a[1] - 24, "l", "", iso);
   s += lab(b, `after ${withUnit(e.after, e.unit)}`, b[0] + 30, b[1] - 24, "r", "strong", iso);
-  iso.grow(iso.min[0] - 10, iso.min[1] - 8);
-  iso.grow(iso.max[0] + 10, iso.max[1] + 10);
-  const [x0, y0] = iso.min;
-  const [x1, y1] = iso.max;
+  const vbox = iso.box(8, 10);
+  const vb = vbox.map(f1).join(" ");
   const r = lb ? e.before / e.after : e.after / e.before;
-  const rr = Number.isFinite(r) ? `${r >= 10 ? r.toFixed(0) : r.toFixed(1)}x ${r >= 1 ? "better" : "worse"}` : "";
-  return `<figure class="fig" style="--c:${accents[idx % accents.length]}"><div class="frame"><span class="figno">FIG. ${String(idx + 2).padStart(2, "0")}</span><svg style="width:${Math.round(x1 - x0)}px;max-width:100%" viewBox="${f1(x0)} ${f1(y0)} ${f1(x1 - x0)} ${f1(y1 - y0)}" role="group" aria-label="${esc(e.name)}: ${withUnit(e.before, e.unit)} to ${withUnit(e.after, e.unit)}">${s}</svg></div><figcaption><span class="cap-no">${String(idx + 2).padStart(2, "0")}</span>${esc(e.name)} <span class="mono">${withUnit(e.before, e.unit)} → ${withUnit(e.after, e.unit)}</span> · ${rr}</figcaption></figure>`;
+  const rr = Number.isFinite(r) ? `${times(r)} ${r >= 1 ? "better" : "worse"}` : "";
+  return `<figure class="fig" style="--c:${accents[idx % accents.length]}"><div class="frame"><span class="figno">FIG. ${String(idx + 2).padStart(2, "0")}</span><svg style="width:${Math.round(vbox[2])}px;max-width:100%" viewBox="${vb}" role="group" aria-label="${esc(e.name)}: ${withUnit(e.before, e.unit)} to ${withUnit(e.after, e.unit)}">${s}</svg></div><figcaption><span class="cap-no">${String(idx + 2).padStart(2, "0")}</span>${esc(e.name)} <span class="mono">${withUnit(e.before, e.unit)} → ${withUnit(e.after, e.unit)}</span> · ${rr}</figcaption></figure>`;
 }
 const extras = Array.isArray(d.extra) ? d.extra.filter((e) => typeof e.before === "number" && typeof e.after === "number") : [];
 
@@ -336,7 +326,7 @@ const html = `<!doctype html>
 <div class="tiles">
 <div class="win tile"><span class="n">${withUnit(d.baseline, unit)}</span><span class="l">before</span></div>
 <div class="win tile"><span class="n">${withUnit(final, unit)}</span><span class="l">after</span></div>
-<div class="win tile hero"><span class="n">${Number.isFinite(ratio) ? (ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)) + "x" : "—"}</span><span class="l">${low ? "faster / smaller" : "higher"}</span></div>
+<div class="win tile hero"><span class="n">${Number.isFinite(ratio) ? times(ratio) : "—"}</span><span class="l">${low ? "faster / smaller" : "higher"}</span></div>
 </div>
 <h2>The run</h2>
 <figure class="fig"><div class="win"><div class="title"><span>${esc(d.metric ?? "metric")} by try</span><span class="mono">FIG. 01</span></div><div class="frame" style="border:0">${runFigure()}</div></div>
