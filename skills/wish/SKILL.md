@@ -2,9 +2,13 @@
 name: wish
 description: Wish programming for coding agents. Turns an ambitious goal ("make this 100x faster", "delete half the codebase without breaking anything", "no duplicate licenses") into a measured wish card the user approves, locks a benchmark or test the agent may not edit, then loops until the target is hit. Use when the user types /wish, $wish, or "wish:".
 argument-hint: "[quick|full|dry] [rough ask]"
+metadata:
+  version: "0.3.0"
 ---
 
 # Wish
+
+Skill version: 0.3.0
 
 A wish is an ambitious goal paired with a locked proof. You may change any code except the proof, and you keep iterating until the proof says the target is hit. Because the main risk of goal-driven loops is gaming the metric, the locked proof and output-equivalence check are mandatory.
 
@@ -24,10 +28,10 @@ The first word after `/wish` may pick a run mode: `quick`, `full` or `dry` (see 
 ## Phase 1: Explore and measure (read-only)
 
 1. Find entry points, build and run commands, existing tests and benchmarks, and the git state (branch, clean or dirty). Read `.wish.json` at the repo root if it exists (see Repo config).
-2. Pick the metric. Speed: wall time, median of at least 5 runs after a warmup. Correctness or reliability: passing scenarios out of N, error rate, flake rate. Size: bytes.
+2. Pick the metric. Speed: wall time, median of at least 5 runs after a warmup. Correctness or reliability: passing scenarios out of N, error rate, flake rate. Size: bytes. Quality or relevance ("better search", "nicer results"): the share of judged results that are bad, scored by an independent judge (see Proof recipe 5).
 3. Write a quick probe in `/tmp/wish-<slug>/` and run it on the **unmodified** code. Record the median and spread. If the spread is above 10% of the median, reduce noise (fixed inputs, warmup, more runs) or say plainly that the metric is noisy.
-4. Capture reference outputs from the unmodified code. They become the equivalence baseline.
-5. **Hunt measurement artifacts.** Time the same work two ways: the cheapest way, and the way the proof will do it (reading response bodies instead of only headers, parsing JSON, logging on, cold versus warm cache, a debug build, a VPN or proxy). If the two differ by more than 10%, write the difference down as a **measurement note**, for example "reading response bodies alone changed timings by about 2x". These notes go on the card, into the proof's header comment and into `.wish/<slug>/wish.md`, so the next agent doesn't rediscover them. Say "none found" if none.
+4. Capture reference outputs from the unmodified code. They become the equivalence baseline. If the result is something people look at (UI, images, search results), also save 1 to 3 "before" screenshots of fixed inputs for the report (see `beforeAfter` in Run record).
+5. **Hunt measurement artifacts.** Time the same work two ways: the cheapest way, and the way the proof will do it (reading response bodies instead of only headers, parsing JSON, logging on, cold versus warm cache, a debug build, a VPN or proxy). If the two differ by more than 10%, write the difference down as a **measurement note**, for example "reading response bodies alone changed timings by about 2x". These notes go on the card, into the proof's header comment and into `.wish/<slug>/wish.md`, so the next agent doesn't rediscover them. If real use is one-shot (a CLI on a fresh machine, a job that runs once), measure the first run after a clean build too: a warmup hides that cost, so when it differs by more than 10% the proof reports both and the card says which one is the headline. Say "none found" if none.
 6. **Vague ask** ("feels slow", "make it snappier"): measure 2 to 4 candidates, then propose 2 or 3 concrete wishes, each with its measured number, for example "Export 500 icons: 41 s now". Let the user pick one with a selection box (see Phase 3). Do not write a card until they pick or reword.
 
 ## Phase 2: Show the wish card
@@ -74,8 +78,8 @@ Show the card, then ask with a selection box:
 
 1. **Clean tree.** Run `git status --porcelain`. If dirty, don't stash or reset the user's work: create a worktree (`git worktree add ../<repo>-wish-<slug> -b wish/<slug>`) and work there. If clean, `git switch -c wish/<slug>`. If it isn't a git repo, copy it to a sibling folder and say so.
 2. **Write the proof** in `bench/<slug>/` (benchmarks) or `tests/locked/<slug>/` (tests), in the repo's own language. Give it one entry point, for example `bench/<slug>/run.sh`, that prints one line like `metric=41.2s equivalence=PASS` and exits non-zero on any failure. Store the baseline outputs (or their hashes) and the held-out inputs next to it. Put the measurement notes from the card in a comment at the top of the entry point.
-3. **Prove the proof.** Run it twice on the unmodified code: equivalence must PASS both times and the numbers must agree within the measured spread. Then break the output once on purpose (for example, truncate a result) and confirm equivalence FAILS. Revert that.
-4. **Lock commit.** Commit only the proof as `wish(<slug>): lock proof`. Save the commit SHA, the card (with its measurement notes) and the baseline to `.wish/<slug>/wish.md`, and start `.wish/<slug>/log.md`.
+3. **Prove the proof.** Run it twice on the unmodified code: equivalence must PASS both times and the numbers must agree within the measured spread. Then break the output once on purpose (for example, truncate a result) and confirm equivalence FAILS. Revert that. **This run is the baseline from now on**, not the Phase 1 probe: record one number as `baseline` in `runs.json` and never replace it with a later run, work out every ladder value from that exact number (2x of 1361 ms is 680 ms) for `wish.md` and `runs.json`, and if it differs from the card by more than 10%, tell the user the old and new numbers in one line. If machine load is moving the timings, have the proof time a saved copy of the original code alternately with the current code, so both feel the same load.
+4. **Lock commit.** Commit only the proof as `wish(<slug>): lock proof`. Save the commit SHA, the card (with its measurement notes) the baseline and the skill version (the "Skill version" line at the top of this file) to `.wish/<slug>/wish.md`, and start `.wish/<slug>/log.md` and `.wish/<slug>/runs.json` (no tries yet, `"status": "running"`).
 5. **Check the lock before every try:** `git diff --exit-code <lock-sha> -- bench tests/locked` and `git status --porcelain -- bench tests/locked` must both be empty, and `sh scripts/wish-lock-check.sh --base <lock-sha>` must pass if the script is installed. If a locked file changed, restore it from the lock commit and note it in the log.
 
 ## Phase 5: Loop
@@ -83,7 +87,7 @@ Show the card, then ask with a selection box:
 Repeat until a stop condition:
 
 1. **Profile first.** Use a real profiler for the stack (`perf`, `py-spy`, `node --prof` or `--cpu-prof`, Instruments, Chrome DevTools, flamegraphs, query plans). Rank the costs and attack the biggest.
-2. **One idea per try, committed before it is measured.** Write the hypothesis in one line, implement it, then commit it at once as `wish(<slug>): try <n> WIP: <idea>`, and only then run the proof. Every try is therefore in git, so an interruption never leaves work only in the tree.
+2. **One idea per try, committed before it is measured.** Write the hypothesis in one line, implement it, then commit it at once as `wish(<slug>): try <n> WIP: <idea>`, and only then run the proof. Commits that are not tries (a README note after the loop) are named `wish(<slug>): docs: <what>` and change no code. Every try is therefore in git, so an interruption never leaves work only in the tree.
 3. **Decide.**
    - Equivalence FAIL, or any check fails: save the try (`git format-patch -1 --stdout > .wish/<slug>/tries/<n>.patch`), then `git reset --hard HEAD~1`, and log it.
    - Better by more than 2x the measured spread: **keep**. Reword the WIP commit: `git commit --amend -m "wish(<slug>): <what> (<old> → <new>)"`.
@@ -102,6 +106,7 @@ Never:
 - weaken a check: looser tolerances, fewer assertions, fewer scenarios, skipped equivalence, removed held-out inputs;
 - cache results keyed on benchmark inputs in a way that survives into the timed run;
 - shrink the workload, or change the timer, warmup or environment the proof sets;
+- let the implementation use the judge's model, labels or signal in a quality wish, or tune on held-out items;
 - drop work the output depends on, read the baseline outputs to emit them, or pass by failing quietly;
 - add `wish-lock: approved` to any commit message or PR. Only the user adds that.
 
@@ -121,6 +126,7 @@ Keep it to one screen:
 - **Risks:** anything fragile, platform-specific, or not covered by the proof.
 - **Gaming check:** what you found, or "none found" plus what you checked. Suggest the reviewer pass.
 - **Report:** if viz is on, the path of `.wish/<slug>/report.html`. If off, one line: "Add `viz` for a chart of this run."
+- **Config:** if the repo has no `.wish.json`, offer in one line to create it with the mode, budget and viz setting this run used. Write it only if the user says yes.
 - **Where things are:** branch `wish/<slug>`, lock commit SHA, `.wish/<slug>/log.md`. Nothing is pushed or merged; that is the user's call.
 
 ## Run modes
@@ -168,15 +174,26 @@ Phase 5 keeps `.wish/<slug>/runs.json` current after every try, kept or not, whe
 ```json
 { "title": "...", "slug": "...", "metric": "frames per second", "unit": "fps", "lowerIsBetter": false,
   "baseline": 24, "final": 1900, "lockSha": "<sha>", "scale": "auto",
+  "status": "running", "startedAt": "2026-01-31T14:05:00Z", "budget": "3 hours or 40 tries",
   "rungs": [{ "label": "2x", "value": 48 }, { "label": "10x", "value": 240 }],
   "tries": [{ "n": 1, "idea": "cull offscreen", "kind": "polish", "before": 24, "after": 41, "equivalence": "PASS", "kept": true }],
-  "extra": [{ "name": "load time", "unit": "ms", "before": 3200, "after": 2100, "lowerIsBetter": true }] }
+  "extra": [{ "name": "load time", "unit": "ms", "before": 3200, "after": 2100, "lowerIsBetter": true }],
+  "beforeAfter": [{ "label": "query: red car at night", "before": "media/red-car-before.png", "after": "media/red-car-after.png" }] }
 ```
 
 - **One headline metric, any number of extras.** `metric`, `unit`, `baseline`, `final`, `rungs` and every try's `before`/`after` are the headline, the number the wish is about. If the proof also measures other numbers (FPS and load time, latency and memory), put each in `extra` with its first value as `before` and its current value as `after`, and update it after each kept try. Never put two metrics in one try's `before`/`after`.
+- `status` is `running` until the loop ends, then `hit` (every reachable rung on the card), `stopped` (budget, floor or two failed rethinks) or `broken` (the proof looks wrong). Set it before the final report. `startedAt` is when the user accepted, in UTC, from `date -u +%Y-%m-%dT%H:%M:%SZ` (never typed by hand); `budget` is copied from the card.
+- `improvement` is optional: what the ratio means in the report, for example `"fewer bad results"`. Without it the report says faster, smaller, lower or higher, from the unit.
 - `kind` is `polish`, `rethink` or `gaming`. A rejected try has `"kept": false`.
 - `scale` is optional: `"auto"` (default), `"log"` or `"linear"`. The report draws heights on a log scale when the values span 50x or more, so early gains stay visible next to a far-off rung, and it says which scale it used on the figure.
+- `beforeAfter` is optional, for wishes whose result is visual. Paths are relative to `.wish/<slug>/`; PNG, JPEG, WebP, GIF, AVIF or SVG up to 5 MB each are embedded in the report. Choose the inputs before the first try and include at least one held-out input, take both shots the same way, and never swap an input because its "after" looks bad. The images are evidence for people, not part of the proof.
 - Only record numbers the proof measured. Never add a measurement just for the chart.
+
+## Status
+
+`/wish status` or `/wish status <slug>`, where nothing else follows or `<slug>` is a folder in `.wish/`, means: say where that wish stands and nothing else. It is read-only: no phases, no commits, no proof run. Anything else after `status` is a normal ask ("status page loads slowly").
+
+Run `node <folder of this SKILL.md>/scripts/wish-status.mjs [slug]` if it exists, otherwise `npx github:max-pantom/wish-kit status [slug]`, and show its output as is. If neither works, read `runs.json`, `wish.md` and `git log -1` and print the same lines: now (and the baseline), next rung, tries used of the budget, time used, the try in progress, the last try, whether the locked files changed. No slug means the most recently updated wish. The user can run the same command in another terminal while a wish is going.
 
 ## Visual report (opt-in)
 
@@ -185,11 +202,16 @@ Off by default. It is on only when the user types the word `viz` among the leadi
 When on:
 
 1. **Record as you go.** Phase 5 already keeps `.wish/<slug>/runs.json` (see Run record), so there is nothing extra to record.
-2. **Build it in Phase 6**, after the gaming audit: `node scripts/wish-viz.mjs <slug>` writes `.wish/<slug>/report.html`, a single self-contained file: before / after / ratio cards, the run drawn left to right as a step line (kept, reverted and rejected tries as different dots, ladder rungs as dashed lines), before/after bars for `extra`, and the table of tries. If `scripts/wish-viz.mjs` is missing, say so in one line, give `npx github:max-pantom/wish-kit --viz` to add it, and skip it.
+2. **Build it in Phase 6**, after the gaming audit: run the renderer, which writes `.wish/<slug>/report.html`, a single self-contained file: before / after / ratio cards, the run drawn left to right as a step line (kept, reverted and rejected tries as different dots, ladder rungs as dashed lines), before/after bars for `extra`, `beforeAfter` images side by side, and the table of tries. The renderer does not have to be in the repo. Run it from the repo root with the first of these that exists:
+   - `node scripts/wish-viz.mjs <slug>` (repo copy)
+   - `node <folder of this SKILL.md>/scripts/wish-viz.mjs <slug>` (global install)
+   - `npx github:max-pantom/wish-kit viz <slug>` (nothing installed; needs network)
+
+   If none works, say so in one line and go on.
 3. **If `runs.json` is missing** (a wish that ran before viz was on), `wish-viz.mjs` rebuilds it from the `log.md` table (columns are found by their header; a `before → after` cell, or `<name> before` / `<name> after` column pairs, count as metrics, the first being the headline); ladder rungs are then left out. Tell the user that.
 4. **Open it only if asked**, with `--open`. List the file path under "Where things are".
 
-**Report on a finished wish.** `/wish viz <slug>`, where `<slug>` is a folder that already exists in `.wish/` and no new ask follows, means: make the report for that old wish and nothing else. No Phase 1 to 6, no branch, no lock, no code changes. Read `.wish/<slug>/wish.md` (title, metric, unit, baseline, ladder rungs) and `.wish/<slug>/log.md` (every try), write `.wish/<slug>/runs.json` from them in the Run record shape, then run `node scripts/wish-viz.mjs <slug>` and give the path. Only use numbers that are in those files; if the final value or a rung is not recorded, leave it out and say so. If `.wish/<slug>/` does not exist, list the folders that do and ask which one. Offer `--open`.
+**Report on a finished wish.** `/wish viz <slug>`, where `<slug>` is a folder that already exists in `.wish/` and no new ask follows, means: make the report for that old wish and nothing else. No Phase 1 to 6, no branch, no lock, no code changes. Read `.wish/<slug>/wish.md` (title, metric, unit, baseline, ladder rungs) and `.wish/<slug>/log.md` (every try), write `.wish/<slug>/runs.json` from them in the Run record shape, then run the renderer as in step 2 and give the path. Only use numbers that are in those files; if the final value or a rung is not recorded, leave it out and say so. If `.wish/<slug>/` does not exist, list the folders that do and ask which one. Offer `--open`.
 
 The report is a view of data already in the log. It never changes what counts as a hit, and it is not part of the proof.
 
@@ -211,6 +233,13 @@ Every proof must print a single machine-readable summary line (`metric=... equiv
 4. **Invariants / property tests** (`tests/locked/<slug>/run.sh`):
    - Encode every historical bug or implicit invariant as a property test with a fixed regression corpus plus randomized held-out seeds.
    - Metric: `invariants=<pass>/<total> counterexamples=<n> equivalence=PASS`.
+5. **Quality / relevance / ML** (`tests/locked/<slug>/run.sh`), for search, ranking, recommendations, classification and generated output, where nothing objective says what is right and you would be writing the judge yourself:
+   - **Independent judge.** The judge must not share a model, index, label set or derived feature with the implementation. If the search uses Apple Vision labels, the judge can't. Best first: labels made by a person; existing real-world signals (clicks, saves, curated tags); a different model or method. Write on the card's Proof line what the judge is and what the implementation may not use because of it, and add that to Off-limits.
+   - **Human spot check, in Phase 4 before the lock commit.** Show the user about 20 judged results, drawn at random across good and bad, and ask which verdicts they disagree with. Record the agreement (for example `judge agrees with human 18/20`) in `wish.md` and the proof header. Below 80%, fix the judge, re-measure the baseline and show the updated card before locking.
+   - Held-out set: at least a third of the queries or items, written before any tuning. The proof prints only the held-out total, never which held-out items failed, and you don't look them up while tuning: once you have seen them, they are dev items. Report dev and held-out separately; the headline and the rung reached are the **held-out** number.
+   - Equivalence: response contract, existing tests and a latency ceiling all pass unchanged.
+   - Metric: `bad=<n>/<total> heldout_bad=<n>/<total> judge=<human|signal|model:name> equivalence=PASS`.
+   - If no independent judge is possible, say so on the card and in the final report: "This measures agreement with a judge built from the same signal, not human preference." Don't present the ratio as a plain "Nx better". After the run, offer a blind check: the user picks the better of old and new for about 10 held-out inputs, order shuffled.
 
 ## Resuming an interrupted wish
 

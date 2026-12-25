@@ -14,6 +14,8 @@
 #   --branch <prefix>  write branchPrefix (e.g. opt/, perf/) to .wish.json
 #   --worktree         always isolate wishes in a git worktree (.wish.json)
 #   --viz              install the visual report and turn it on by default (.wish.json)
+#   --global           install or update the skill in your home folder (~/.claude, ~/.cursor, ~/.agents)
+#                      instead of a repo; only --agents applies
 #   --no-ci            skip .github/workflows/wish-lock.yml
 #   --no-hook          skip the local commit-msg hook
 #   --no-cursor        skip Cursor files
@@ -26,7 +28,7 @@ REPO_URL=${WISH_KIT_REPO:-https://github.com/max-pantom/wish-kit.git}
 ci=1; hook=1
 inst_claude=1; inst_cursor=1; inst_agents=1; inst_windsurf=0; inst_copilot=0
 agents_set=0
-mode=""; budget=""; branch=""; worktree=0; viz=0; target=""
+mode=""; budget=""; branch=""; worktree=0; viz=0; global=0; target=""
 expect=""
 
 apply_agents() {
@@ -82,11 +84,12 @@ for a in "$@"; do
     --agents=*) val=${a#--agents=}; apply_agents "$val"; agents_set=1 ;;
     --worktree) worktree=1 ;;
     --viz) viz=1 ;;
+    --global) global=1 ;;
     --no-ci) ci=0 ;;
     --no-hook) hook=0 ;;
     --no-cursor) inst_cursor=0 ;;
     --no-claude) inst_claude=0 ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "install.sh: unknown option $a" >&2; exit 2 ;;
     *) target=$a ;;
   esac
@@ -94,8 +97,10 @@ done
 [ -z "$expect" ] || { echo "install.sh: --$expect needs a value" >&2; exit 2; }
 target=${target:-$PWD}
 
+if [ "$global" = 0 ]; then
 git -C "$target" rev-parse --show-toplevel >/dev/null 2>&1 || { echo "install.sh: $target is not inside a git repository" >&2; exit 1; }
 target=$(git -C "$target" rev-parse --show-toplevel)
+fi
 
 # Find the kit: next to this script if we are in a clone, otherwise clone it to a temp dir.
 kit=""; tmp=""
@@ -107,6 +112,29 @@ if [ -z "$kit" ]; then
   tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
   git clone --depth 1 --quiet "$REPO_URL" "$tmp/kit" || { echo "install.sh: could not clone $REPO_URL" >&2; exit 1; }
   kit=$tmp/kit
+fi
+
+# --global: the skill in the home folder, with the report renderer inside it.
+if [ "$global" = 1 ]; then
+  if [ "$agents_set" = 0 ]; then
+    # Update the copies that exist, or install for Claude if there are none.
+    inst_claude=0; inst_cursor=0; inst_agents=0
+    [ -f "$HOME/.claude/skills/wish/SKILL.md" ] && inst_claude=1
+    [ -f "$HOME/.cursor/skills/wish/SKILL.md" ] && inst_cursor=1
+    [ -f "$HOME/.agents/skills/wish/SKILL.md" ] && inst_agents=1
+    [ $((inst_claude + inst_cursor + inst_agents)) = 0 ] && inst_claude=1
+  fi
+  [ $((inst_claude + inst_cursor + inst_agents)) = 0 ] && { echo "install.sh: --global supports claude, cursor and codex/opencode/agents" >&2; exit 2; }
+  for a in claude:$inst_claude cursor:$inst_cursor agents:$inst_agents; do
+    [ "${a#*:}" = 1 ] || continue
+    a=${a%:*}; dst=$HOME/.$a/skills/wish
+    if [ -L "$dst" ]; then echo "$dst is a symlink; left alone."; continue; fi
+    mkdir -p "$HOME/.$a/skills"; rm -rf "$dst"; cp -R "$kit/skills/wish" "$dst"
+    mkdir -p "$dst/scripts"; cp "$kit/scripts/wish-viz.mjs" "$kit/scripts/wish-viz-fonts.mjs" "$kit/scripts/wish-status.mjs" "$dst/scripts/"
+    if [ "$a" != agents ]; then mkdir -p "$HOME/.$a/commands"; cp "$kit/.$a/commands/wish.md" "$HOME/.$a/commands/wish.md"; fi
+    echo "Installed $dst"
+  done
+  exit 0
 fi
 
 cd "$target"
@@ -245,6 +273,18 @@ if [ -n "$mode" ] || [ -n "$budget" ] || [ -n "$branch" ] || [ "$worktree" = 1 ]
 fi
 
 if [ "$hook" = 1 ]; then sh scripts/install-wish-lock-hooks.sh; fi
+
+# Agents may load a skill copy from the home folder instead of this repo's; say so if it differs.
+stale=""
+for a in claude cursor agents; do
+  s=${HOME:-}/.$a/skills/wish/SKILL.md
+  if [ -f "$s" ] && ! cmp -s "$s" "$kit/skills/wish/SKILL.md"; then stale="$stale ~/.$a/skills/wish"; fi
+done
+if [ -n "$stale" ]; then
+  echo
+  echo "Note: a different version of the skill is in:$stale; agents may load it instead."
+  echo "  Update it: npx github:max-pantom/wish-kit --global"
+fi
 
 added=${added# }
 echo

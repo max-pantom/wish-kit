@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // wish-viz: .wish/<slug>/runs.json (or log.md) -> one self-contained report.html, in the wish illustration style.
 // Usage: node scripts/wish-viz.mjs [slug|path/to/runs.json] [--open]   (no slug: latest wish). Docs: README, skills/wish/SKILL.md.
+// Without installing it: npx github:max-pantom/wish-kit viz [slug] [--open]
 // runs.json: { title, slug, metric, unit, lowerIsBetter, baseline, final, lockSha, rungs: [{label, value}],
-//   tries: [{n, idea, kind: polish|rethink|gaming, before, after, equivalence, kept}], extra: [{name, unit, before, after, lowerIsBetter}] }
+//   tries: [{n, idea, kind: polish|rethink|gaming, before, after, equivalence, kept}], extra: [{name, unit, before, after, lowerIsBetter}],
+//   beforeAfter: [{label, before: "media/a.png", after: "media/b.png"}] }   (image paths relative to runs.json, embedded in the report)
 
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
-import { resolve, dirname, join, basename } from "node:path";
+import { resolve, dirname, join, basename, extname } from "node:path";
 import { spawn } from "node:child_process";
 
 const args = process.argv.slice(2);
@@ -32,7 +34,10 @@ const dir = dirname(src);
 // (kind, equivalence, kept), so extra columns are fine. A metric is a "before -> after" cell, or a pair of
 // "<name> before" / "<name> after" columns. The first metric is the headline; any others become "also moved".
 function fromLog(logPath, slug) {
-  const num1 = (t) => parseFloat(String(t).replace(/,/g, "").match(/-?\d+(?:\.\d+)?/)?.[0]);
+  const num1 = (t) => {
+    const m = String(t ?? "").replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+    return m ? parseFloat(m[0]) : undefined;
+  };
   const unitOf = (t) => (String(t).match(/\d\s*([a-zA-Zµ%/]+)\s*$/) || [])[1] ?? "";
   const arrow = /→|->|=>/;
   let head = [];
@@ -43,6 +48,8 @@ function fromLog(logPath, slug) {
     if (/^\d+$/.test(c[0])) rows.push(c);
     else if (!rows.length) head = c.map((x) => x.toLowerCase());
   }
+  // A row 0 is the baseline measurement, not a try.
+  if (rows.length > 1 && +rows[0][0] === 0) rows.shift();
   if (!rows.length) return null;
   const col = (re, dflt) => (head.findIndex((h) => re.test(h)) + 1 || dflt + 1) - 1;
   const [iKind, iEq, iKept] = [col(/polish|rethink|kind|type/, 2), col(/equiv/, 4), col(/kept|keep|result/, 5)];
@@ -183,6 +190,10 @@ const scaleNote = useLog ? "log scale" : "linear scale";
 const rungs = (Array.isArray(d.rungs) ? d.rungs : []).filter((r) => typeof r.value === "number");
 const isHit = (r) => (low ? final <= r.value : final >= r.value);
 const hit = rungs.filter(isHit);
+// What the ratio means: time is "faster", sizes are "smaller", rates and counts are "lower". "improvement" in runs.json overrides it.
+const isTime = /^(ns|µs|us|ms|s|sec|secs|seconds?|m|min|mins|minutes?|h|hours?)$/i.test(unit);
+const isSize = /^([kmgt]?i?b|bytes?|lines?|loc)$/i.test(unit);
+const better = d.improvement ? esc(d.improvement) : !low ? "higher" : isTime ? "faster / smaller" : isSize ? "smaller" : "lower";
 const keptN = tries.filter((t) => t.kept).length;
 const state = (t) => (t.kept ? "kept" : t.kind === "gaming" || String(t.equivalence).toUpperCase() === "FAIL" ? "rejected" : "reverted");
 
@@ -276,6 +287,21 @@ function extraFigure(e, idx) {
 }
 const extras = Array.isArray(d.extra) ? d.extra.filter((e) => typeof e.before === "number" && typeof e.after === "number") : [];
 
+// ------------------------------------------------------------------ before / after images, embedded so the report stays one file
+const MIME = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".avif": "image/avif", ".svg": "image/svg+xml" };
+function embed(p) {
+  const file = resolve(dir, String(p ?? ""));
+  const type = MIME[extname(file).toLowerCase()];
+  const why = !type ? "not an image" : !existsSync(file) ? "not found" : statSync(file).size > 5e6 ? "over 5 MB" : "";
+  if (why) console.error(`wish-viz: beforeAfter image left out (${why}): ${p}`);
+  return why ? null : `data:${type};base64,${readFileSync(file).toString("base64")}`;
+}
+const shots = (Array.isArray(d.beforeAfter) ? d.beforeAfter : []).map((s) => {
+  const pair = [["before", embed(s.before)], ["after", embed(s.after)]];
+  if (pair.some(([, uri]) => !uri)) return "";
+  return `<figure class="shot"><figcaption>${esc(s.label)}</figcaption><div class="pair">${pair.map(([k, uri]) => `<div class="win"><div class="title"><span>${k}</span></div><img src="${uri}" alt="${esc(s.label)}, ${k}"></div>`).join("")}</div></figure>`;
+}).join("");
+
 // ------------------------------------------------------------------ table
 const rows = tries.map((t, i) => {
   const st = state(t);
@@ -336,6 +362,7 @@ h2{font:400 .625rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;
 table{width:100%;border-collapse:collapse;font-size:.75rem}th,td{text-align:left;padding:.42rem .7rem;border-bottom:1px solid var(--line)}th{font:400 .625rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);border-bottom:1px solid var(--ink)}
 tr:last-child td{border-bottom:0}tr.kept td:last-child{color:var(--ok)}tr.rejected td:last-child{color:#e0452b}tr.on{background:#f3f3f3}
 .tw{overflow-x:auto}
+.shot{margin:0 0 1.2rem}.shot figcaption{font-size:.75rem;color:var(--mute);margin-bottom:.4rem}.pair{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}.shot img{display:block;width:100%;height:auto}
 @keyframes rise{from{transform:scaleY(0);opacity:0}}@keyframes draw{to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:reduce){.b>.rise{animation:none}.best{animation:none;stroke-dashoffset:0}.b{transition:none}}
 `;
@@ -351,14 +378,15 @@ const html = `<!doctype html>
 <div class="tiles">
 <div class="win tile"><span class="n">${withUnit(d.baseline, unit)}</span><span class="l">before</span></div>
 <div class="win tile"><span class="n">${withUnit(final, unit)}</span><span class="l">after</span></div>
-<div class="win tile hero"><span class="n">${Number.isFinite(ratio) ? times(ratio) : "—"}</span><span class="l">${low ? "faster / smaller" : "higher"}</span></div>
+<div class="win tile hero"><span class="n">${Number.isFinite(ratio) ? times(ratio) : "—"}</span><span class="l">${better}</span></div>
 </div>
 <h2>The run</h2>
 <figure class="fig"><div class="win"><div class="title"><span>${esc(d.metric ?? "metric")} by try · ${scaleNote}</span><span class="mono">FIG. 01</span></div><div class="frame" style="border:0">${runFigure()}</div></div>
 <div class="status" id="read" aria-live="polite" data-d="Hover or focus a block to read its try."></div>
 <div class="legend"><span><i></i>kept</span><span><i class="g"></i>reverted</span><span><i class="r"></i>rejected (gaming or equivalence fail)</span><span>solid line: best so far</span></div>
 <figcaption><span class="cap-no">01</span>Each block is one try, left to right. The line follows the best result so far; dashed levels are the ladder rungs.</figcaption></figure>
-${extras.length ? `<h2>Also moved</h2><div class="grid2">${extras.map(extraFigure).join("")}</div>` : ""}
+${extras.length ? `<h2>Also moved</h2><div class="grid2">${extras.map(extraFigure).join("")}</div>` : ""}${shots ? `
+<h2>Before and after</h2>${shots}` : ""}
 <h2>Tries</h2>
 <div class="win"><div class="title"><span>log</span><span class="mono">${tries.length} rows</span></div><div class="tw"><table><thead><tr><th>#</th><th>idea</th><th>kind</th><th>before → after</th><th>equiv</th><th>result</th></tr></thead><tbody>${rows}</tbody></table></div></div>
 </main>

@@ -109,8 +109,12 @@ curl -fsSL https://raw.githubusercontent.com/max-pantom/wish-kit/main/scripts/in
 - \`--branch <prefix>\` — wish branch prefix (default \`wish/\`) in \`.wish.json\`
 - \`--worktree\` — always run wishes in a sibling git worktree
 - \`--viz\` — add the opt-in visual report (\`scripts/wish-viz.mjs\`) and turn it on by default
+- \`--global\` — install or update the skill in the home folder instead of a repo
 - \`--no-ci\` — skip \`.github/workflows/wish-lock.yml\`
 - \`--no-hook\` — skip local \`commit-msg\` git hook
+
+Report for a finished wish, nothing installed: \`npx github:max-pantom/wish-kit viz <slug>\`
+Where a wish stands: \`/wish status\` or \`npx github:max-pantom/wish-kit status [slug]\`
 
 ## Agent-specific setup
 - **Claude Code:** \`.claude/skills/wish/SKILL.md\` + \`.claude/commands/wish.md\` → invoke \`/wish <goal>\`

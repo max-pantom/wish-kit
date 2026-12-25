@@ -4,6 +4,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -14,6 +15,8 @@ const HELP = `wish-kit — install the wish programming kit into the current git
 
 Usage:
   npx github:max-pantom/wish-kit [options] [target-dir]
+  npx github:max-pantom/wish-kit viz [slug] [--open]   build .wish/<slug>/report.html, installs nothing
+  npx github:max-pantom/wish-kit status [slug]         where a wish stands: number, next rung, tries, time
 
 Options:
   --agents <list>    comma-separated: claude,cursor,codex,opencode,windsurf,copilot,all
@@ -23,10 +26,13 @@ Options:
   --branch <prefix>  write branchPrefix (e.g. opt/, perf/) to .wish.json
   --worktree         always isolate wishes in a git worktree (.wish.json)
   --viz              install the visual report and turn it on by default (.wish.json)
+  --global           install or update the skill in your home folder (~/.claude, ~/.cursor, ~/.agents)
+                     instead of a repo; only --agents applies
   --no-ci            skip .github/workflows/wish-lock.yml
   --no-hook          skip the local commit-msg hook
   --no-cursor        skip Cursor files
   --no-claude        skip Claude Code files
+  -v, --version      print the kit version
   -h, --help         show this help
 `;
 
@@ -48,6 +54,7 @@ const opts = {
   branch: "",
   worktree: false,
   viz: false,
+  global: false,
   target: "",
 };
 
@@ -111,6 +118,10 @@ function checkBranch(val) {
 }
 
 const args = process.argv.slice(2);
+if (args[0] === "viz" || args[0] === "status") {
+  const r = spawnSync(process.execPath, [path.join(KIT_ROOT, `scripts/wish-${args[0]}.mjs`), ...args.slice(1)], { stdio: "inherit" });
+  process.exit(r.status ?? 1);
+}
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   const nextVal = (flag) => {
@@ -120,6 +131,11 @@ for (let i = 0; i < args.length; i++) {
   if (a === "-h" || a === "--help") {
     process.stdout.write(HELP);
     process.exit(0);
+  } else if (a === "-v" || a === "--version") {
+    console.log(JSON.parse(fs.readFileSync(path.join(KIT_ROOT, "package.json"), "utf8")).version);
+    process.exit(0);
+  } else if (a === "--global") {
+    opts.global = true;
   } else if (a === "--mode") {
     opts.mode = checkMode(nextVal("--mode"));
   } else if (a.startsWith("--mode=")) {
@@ -153,6 +169,37 @@ for (let i = 0; i < args.length; i++) {
   } else {
     opts.target = a;
   }
+}
+
+// Skill copies in the home folder. Agents may load these instead of a repo's copy, so a stale one matters.
+const homeSkill = (agent) => path.join(os.homedir(), `.${agent}`, "skills", "wish");
+const HOME_AGENTS = ["claude", "cursor", "agents"];
+const hasSkill = (agent) => fs.existsSync(path.join(homeSkill(agent), "SKILL.md"));
+
+if (opts.global) {
+  // No --agents: update the copies that exist, or install for Claude if there are none.
+  let list = agentsSet ? HOME_AGENTS.filter((a) => opts[a]) : HOME_AGENTS.filter(hasSkill);
+  if (!list.length && !agentsSet) list = ["claude"];
+  if (!list.length) die("--global supports claude, cursor and codex/opencode/agents");
+  for (const a of list) {
+    const dst = homeSkill(a);
+    if (fs.lstatSync(dst, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      console.log(`${dst} is a symlink; left alone.`);
+      continue;
+    }
+    fs.rmSync(dst, { recursive: true, force: true });
+    fs.cpSync(path.join(KIT_ROOT, "skills/wish"), dst, { recursive: true });
+    // Outside a repo the size does not matter, so the report renderer and status script come along.
+    fs.mkdirSync(path.join(dst, "scripts"), { recursive: true });
+    for (const f of ["wish-viz.mjs", "wish-viz-fonts.mjs", "wish-status.mjs"]) fs.copyFileSync(path.join(KIT_ROOT, "scripts", f), path.join(dst, "scripts", f));
+    if (a !== "agents") {
+      const cmd = path.join(os.homedir(), `.${a}`, "commands");
+      fs.mkdirSync(cmd, { recursive: true });
+      fs.copyFileSync(path.join(KIT_ROOT, `.${a}/commands/wish.md`), path.join(cmd, "wish.md"));
+    }
+    console.log(`Installed ${dst}`);
+  }
+  process.exit(0);
 }
 
 const rawTarget = path.resolve(opts.target || process.cwd());
@@ -309,6 +356,14 @@ if (opts.hook) {
   if (hookRes.error) {
     console.log("Skipped local hook installer (POSIX sh not found). CI still enforces the lock.");
   }
+}
+
+const kitSkill = fs.readFileSync(path.join(KIT_ROOT, "skills/wish/SKILL.md"), "utf8");
+const stale = HOME_AGENTS.filter((a) => hasSkill(a) && fs.readFileSync(path.join(homeSkill(a), "SKILL.md"), "utf8") !== kitSkill);
+if (stale.length) {
+  console.log("");
+  console.log(`Note: a different version of the skill is in ${stale.map((a) => `~/.${a}/skills/wish`).join(" and ")}; agents may load it instead.`);
+  console.log("  Update it: npx github:max-pantom/wish-kit --global");
 }
 
 console.log("");

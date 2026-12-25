@@ -40,10 +40,11 @@ npx github:max-pantom/wish-kit --agents all --mode quick --budget 25 --worktree
 | `--branch <prefix>` | Set wish branch prefix (default: `wish/`) |
 | `--worktree` | Always run wishes in a sibling git worktree |
 | `--viz` | Add the visual report (`scripts/wish-viz.mjs`, not installed otherwise) and turn it on by default (`"viz": true`) |
+| `--global` | Install or update the skill in your home folder (`~/.claude`, `~/.cursor`, `~/.agents`) instead of a repo. Updates the copies you already have, or installs for Claude if there are none |
 | `--no-ci` | Skip `.github/workflows/wish-lock.yml` |
 | `--no-hook` | Skip the local `commit-msg` git hook |
 
-Re-run the installer anytime to update the kit in place.
+Re-run the installer anytime to update the kit in place. Agents can also load a copy of the skill from your home folder, and an old one there silently runs old rules: the installer tells you if it finds one that differs, and `npx github:max-pantom/wish-kit --global` updates it. The version is at the top of `SKILL.md`.
 
 ---
 
@@ -81,6 +82,7 @@ skills/wish/SKILL.md               # The core Wish procedure shared across all a
 agents-snippet.md                  # Section appended once to your repo's AGENTS.md
 scripts/wish-lock-check.sh         # POSIX shell check that blocks edits to locked proofs
 scripts/install-wish-lock-hooks.sh # Installs the local commit-msg git hook safely
+evals/                             # Real-agent tests of the skill (not installed)
 scripts/install.sh                 # Curl-friendly installer
 bin/wish-kit.mjs                   # npx CLI installer
 .github/workflows/wish-lock.yml    # GitHub Actions CI enforcement for locked proofs
@@ -105,7 +107,7 @@ Commit a `.wish.json` file at the root of your repo to share defaults across you
 {
   "mode": "quick",
   "budget": 40,
-  "branch": "wish/"
+  "branchPrefix": "wish/"
 }
 ```
 
@@ -113,7 +115,13 @@ A mode word typed after `/wish` always overrides `.wish.json` for that run.
 
 ### Visual report (opt-in)
 
-Off by default. Add the word `viz` (`/wish viz <goal>`, `/wish quick viz <goal>`) or set `"viz": true` in `.wish.json`, and when the wish finishes you get `.wish/<slug>/report.html`: one self-contained file with before / after / ratio, the run drawn left to right as a step line (kept, reverted and rejected tries, ladder rungs as dashed lines), bars for other numbers that moved, and the table of tries. It reads `.wish/<slug>/runs.json`, which the agent keeps while it works. Zero dependencies, and no motion if you prefer reduced motion. It is not installed unless you pass `--viz` (a default install is about 500 lines and 32 KB; viz adds about 360 lines and 55 KB). Re-render any time with `node scripts/wish-viz.mjs <slug> --open` (no slug means the latest wish).
+Off by default. Add the word `viz` (`/wish viz <goal>`, `/wish quick viz <goal>`) or set `"viz": true` in `.wish.json`, and when the wish finishes you get `.wish/<slug>/report.html`: one self-contained file with before / after / ratio, the run drawn left to right as a step line (kept, reverted and rejected tries, ladder rungs as dashed lines), bars for other numbers that moved, and the table of tries. It reads `.wish/<slug>/runs.json`, which the agent keeps while it works. Zero dependencies, and no motion if you prefer reduced motion. It is not installed unless you pass `--viz` (a default install is about 590 lines and 42 KB; viz adds about 410 lines and 59 KB). For visual wishes (UI, images, search results) the agent can add before and after screenshots, shown side by side.
+
+Build or re-render a report in any repo, with nothing installed there (no slug means the latest wish):
+
+```sh
+npx github:max-pantom/wish-kit viz <slug> --open
+```
 
 **Already installed wish?** Re-run the installer, it updates in place and keeps your existing `.wish.json` (it only changes the flags you pass):
 
@@ -125,7 +133,17 @@ npx github:max-pantom/wish-kit                # update only; viz files are refre
 No `.wish.json` is fine: it is optional and lives in the repo root (not inside `.wish/`). Without it you get `full` mode and viz off; type `viz` after `/wish` for a single run. A wish that finished before you updated can still get a report:
 
 - `/wish viz <slug>` (for example `/wish viz faster-export`): the agent reads that wish's card and log, fills in the rungs and title, and builds the full report. It changes no code and locks nothing.
-- or `node scripts/wish-viz.mjs <slug>`: no agent, a plainer chart rebuilt from `.wish/<slug>/log.md` only (no rungs, no extra figures).
+- or `npx github:max-pantom/wish-kit viz <slug>`: no agent, a plainer chart rebuilt from `.wish/<slug>/log.md` only (no rungs, no extra figures).
+
+### Status
+
+`/wish status`, or in another terminal while a wish is running:
+
+```sh
+npx github:max-pantom/wish-kit status [slug]
+```
+
+One read-only screen: the current number, the next rung, tries and time used, the try in progress, and whether the locked files changed. It also finds wishes running in another worktree of the repo.
 
 ---
 

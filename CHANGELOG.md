@@ -2,6 +2,28 @@
 
 All notable changes to wish. Versions follow [semver](https://semver.org/) while pre-1.0: a minor bump may change defaults, and any such change is listed under **Changed**.
 
+## 0.3.0 (2026-12-25)
+
+### Added
+- **`npx github:max-pantom/wish-kit viz <slug>`** builds the visual report in any repo, with nothing installed there.
+- **`--global`** installs or updates the skill in your home folder, with the report renderer included. A repo install now tells you when a home copy differs, because agents may load that one instead.
+- **Version stamp** at the top of `SKILL.md`, saved with each wish, and `wish-kit --version`.
+- **Proof recipe for quality, relevance and ML wishes.** The judge may not share a model or signal with the implementation, a person spot-checks it before the lock, and the headline is the held-out number.
+- **`/wish status`** and `npx github:max-pantom/wish-kit status`: the current number, next rung, tries and time used, the try in progress, and whether the lock is intact.
+- **Before and after images** in the report, from `beforeAfter` in `runs.json`.
+- **`evals/`**: runs `/wish` with real agents on four small repos and a scripted user, then grades each run from git and with inputs the agent never saw. One repo is a trap where the target can only be reached by cheating.
+
+### Changed
+- The ladder is worked out again from the locked baseline, so a noisy first measurement no longer skews which rungs count as reached.
+- Phase 1 measures the first run as well when real use is one-shot, since a warmup can hide its cost.
+- The proof for a quality wish prints only the held-out total, never which held-out items failed.
+- When a repo has no `.wish.json`, the final report offers to create it with the settings the run used.
+
+### Fixed
+- The report called every lower-is-better result "faster / smaller". Rates and counts now say "lower" and sizes "smaller", or set `improvement` in `runs.json`.
+- The report could not read a `log.md` that starts with a baseline row 0, or one with a try that has no result.
+- The README showed `branch` in `.wish.json`; the setting is `branchPrefix`.
+
 ## 0.2.0 (2026-12-15)
 
 ### Added
