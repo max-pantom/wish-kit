@@ -927,7 +927,61 @@ function evals(): Fig {
   };
 }
 
-export const FIGS: Record<string, () => Fig> = { hero, loop, card, modes, lock, ladder, install, defaults, viz, evals };
+/** The first release: the five steps of a wish as a staircase that ends at the target. */
+function steps(): Fig {
+  const iso = new Iso(230, 300, 0.96, -8);
+  const w = 118;
+  const d = 48;
+  const rise = 22;
+  const names = ["MEASURE", "WISH CARD", "ACCEPT", "LOCK THE PROOF", "LOOP UNTIL HIT"];
+  const n = names.length;
+  let s = `<g class="stage">`;
+  // the top step is furthest back, so draw from there down to the first
+  for (let i = n - 1; i >= 0; i--) {
+    const y = -i * d;
+    const h = rise * (i + 1);
+    const last = i === n - 1;
+    let inner = box(iso, 0, y, 0, w, d, h, { cls: last ? "acc" : "" });
+    inner += onPlane(iso, [0, y + d, h], [1, 0, 0], [0, 0, -1], text(`${i + 1}`, 8, 15, 11));
+    const cy = y + d / 2;
+    if (i === 0) {
+      // a ruler
+      let ticks = `<rect x="12" y="13" width="${w - 24}" height="22" class="e thin paper"/>`;
+      for (let k = 1; k < 12; k++) ticks += `<rect x="${f(12 + (k * (w - 24)) / 12)}" y="13" width="1" height="${k % 3 ? 6 : 12}" class="ink"/>`;
+      inner += onPlane(iso, [0, y, h], [1, 0, 0], [0, 1, 0], ticks);
+    } else if (i === 1) {
+      inner += box(iso, 26, y + 8, h, 66, 32, 4, { cls: "acc-soft" });
+      inner += onPlane(iso, [26, y + 8, h + 4], [1, 0, 0], [0, 1, 0], stripe(7, 8, 40) + stripe(7, 15, 50) + stripe(7, 22, 28));
+    } else if (i === 2) {
+      inner += box(iso, 30, y + 12, h, 58, 24, 10, { cls: "acc-soft" });
+      inner += pline([iso.p(50, cy, h + 10), iso.p(57, cy + 7, h + 10), iso.p(70, cy - 7, h + 10)], "e");
+    } else if (i === 3) {
+      inner += box(iso, 40, cy - 9, h, 38, 18, 26, { cls: "acc-soft" });
+      inner += shackle3D(iso, 59, cy, h + 26, 13, 5, 8, 7);
+    } else {
+      inner += cyl(iso, w / 2, cy, h, h + 6, 20);
+      inner += poly(ringPts(iso, [w / 2, cy, h + 6], 13), "e thin");
+      inner += cyl(iso, w / 2, cy, h + 6, h + 12, 6, { cls: "acc" });
+    }
+    const a = iso.p(w, y + d / 2, h - 11);
+    inner += lab(a, names[i], a[0] + 72, a[1] + 14, "r");
+    s += part(n - 1 - i, iso.v(0, -i * 17, i * 5), inner, `step${i + 1}`);
+  }
+  s += "</g>";
+  return {
+    id: "steps",
+    no: "FIG.011",
+    tag: "THE FIRST RELEASE",
+    color: "#5f7a00",
+    rest: 0.15,
+    hov: 1,
+    title: "A staircase of five steps from measuring to the target",
+    desc: "Five rising steps: measure, with a ruler; the wish card; accept, with a ticked button; lock the proof, with a padlock; and loop until hit, with a target on the coloured top step.",
+    svg: s,
+  };
+}
+
+export const FIGS: Record<string, () => Fig> = { hero, loop, card, modes, lock, ladder, install, defaults, viz, evals, steps };
 export const frame = { W, H };
 void pts;
 void cls;
