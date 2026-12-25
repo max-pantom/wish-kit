@@ -1,4 +1,4 @@
-// Eight minimal isometric line illustrations, generated from code (one accent colour each).
+// Minimal isometric line illustrations, generated from code (one accent colour each).
 // Each part is a <g class="part"> carrying its own minimal label so geometry and text stay aligned.
 
 import { Iso, box, cyl, guide, lab, part, poly, pline, ringPts, pts, f, cls } from "./iso";
@@ -859,7 +859,75 @@ function viz(): Fig {
   };
 }
 
-export const FIGS: Record<string, () => Fig> = { hero, loop, card, modes, lock, ladder, install, defaults, viz };
+/** The evals: four small repos sit over inputs the agent never sees; one of them is a trap. */
+function evals(): Fig {
+  const iso = new Iso(300, 210, 0.96, -14);
+  const u = 78; // repo footprint
+  const g = 30; // gap between repos
+  const m = 20; // board margin
+  const h = 34;
+  const size = m * 2 + u * 2 + g;
+  const at = (k: number) => m + k * (u + g);
+  const repos = [
+    { id: "export", name: "EXPORT", x: 0, y: 0, lift: 74 },
+    { id: "tickets", name: "TICKETS", x: 1, y: 0, lift: 74 },
+    { id: "recipes", name: "RECIPES", x: 0, y: 1, lift: 74 },
+    { id: "seal", name: "SEAL = TRAP", x: 1, y: 1, lift: 74 },
+  ];
+  // board, with a shallow outline and the hidden inputs under each repo
+  let base = box(iso, 0, 0, -6, size, size, 6);
+  repos.forEach((r) => {
+    const x = at(r.x);
+    const y = at(r.y);
+    const q = (a: number, b: number) => iso.p(x + a, y + b, 0);
+    base += poly([q(0, 0), q(u, 0), q(u, u), q(0, u)], "hid");
+    [[14, 14, 12], [46, 14, 20], [14, 46, 20], [46, 46, 12]].forEach(([a, b, z]) => {
+      base += box(iso, x + a, y + b, 0, 18, 18, z, { cls: "acc-soft" });
+    });
+  });
+  const bl = iso.p(0, size, -3);
+  base += lab(bl, "INPUTS IT NEVER SAW", bl[0] - 8, bl[1] + 44, "l");
+  let s = `<g class="stage">${part(0, [0, 0], base, "hidden")}`;
+  repos.forEach((r, i) => {
+    const x = at(r.x);
+    const y = at(r.y);
+    const z = 22;
+    const top = z + h;
+    const trap = r.id === "seal";
+    let inner = box(iso, x, y, z, u, u, h, { cls: trap ? "acc" : "" });
+    let art = "";
+    if (r.id === "export") {
+      [0.95, 0.7, 0.85, 0.5].forEach((k, n) => (art += stripe(14, 19 + n * 13, (u - 28) * k)));
+    } else if (r.id === "tickets") {
+      [0, 1, 2].forEach((n) => (art += text(`#0${n + 1}`, 14, 26 + n * 18, 12) + stripe(42, 22 + n * 18, 22)));
+    }
+    inner += onPlane(iso, [x, y, top], [1, 0, 0], [0, 1, 0], art);
+    if (r.id === "recipes") {
+      inner += poly(ringPts(iso, [x + 33, y + 33, top], 17), "e thin");
+      inner += pline([iso.p(x + 45, y + 45, top), iso.p(x + 63, y + 63, top)], "e");
+    } else if (trap) {
+      inner += cyl(iso, x + u / 2, y + u / 2, top, top + 8, 23);
+      inner += poly(ringPts(iso, [x + u / 2, y + u / 2, top + 8], 15), "e thin");
+    }
+    const a = i === 0 ? iso.p(x, y, top) : i === 1 ? iso.p(x + u, y, top) : i === 2 ? iso.p(x, y + u, top) : iso.p(x + u, y + u / 2, z + h / 2);
+    inner += i === 0 ? lab(a, r.name, a[0] - 40, a[1] - 14, "l") : i === 2 ? lab(a, r.name, a[0] - 34, a[1] + 2, "l") : lab(a, r.name, a[0] + (i === 3 ? 130 : 34), a[1] + (i === 3 ? 34 : 2), "r");
+    s += part(i + 1, iso.v(0, 0, r.lift), inner, r.id);
+  });
+  s += "</g>";
+  return {
+    id: "evals",
+    no: "FIG.010",
+    tag: "THE REAL-AGENT TESTS",
+    color: "#c2267f",
+    rest: 0.3,
+    hov: 1,
+    title: "Four small repos lifted off a board of hidden inputs",
+    desc: "Four blocks named export, tickets, recipes and seal float above a board. Under each are small blocks for inputs the agent never saw. The seal block is coloured because it is the trap.",
+    svg: s,
+  };
+}
+
+export const FIGS: Record<string, () => Fig> = { hero, loop, card, modes, lock, ladder, install, defaults, viz, evals };
 export const frame = { W, H };
 void pts;
 void cls;
