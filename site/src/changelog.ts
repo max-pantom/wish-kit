@@ -131,6 +131,12 @@ for (const el of $$<HTMLElement>("figure.fig[data-fig]")) {
   el.dataset.hov = String(fig.hov ?? 0.9);
   el.prepend(frameEl);
   el.setAttribute("data-draw", "pre");
+  if (fig.play) {
+    const play = fig.play($<SVGSVGElement>("svg", frameEl)!);
+    const start = () => { if (root.dataset.motion !== "off" && !el.hasAttribute("data-draw")) play(); };
+    frameEl.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") start(); });
+    frameEl.addEventListener("click", start);
+  }
   frameEl.addEventListener("click", () => {
     if (touch.matches) el.classList.toggle("is-open");
   });

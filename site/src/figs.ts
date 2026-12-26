@@ -14,6 +14,8 @@ export interface Fig {
   svg: string;
   rest?: number;
   hov?: number;
+  /** Returns a function that plays the figure once, for hover and tap. */
+  play?: (svg: SVGSVGElement) => () => void;
 }
 
 const W = 640;
@@ -981,63 +983,121 @@ function steps(): Fig {
   };
 }
 
-/** A thread of wishes: blocks strung on one line, a handoff note between each, the last one still waiting. */
-function thread(): Fig {
-  const iso = new Iso(150, 170, 0.96, -24);
-  const u = 74; // block size
-  const h = 56;
-  const pitch = 158;
-  const mid = u / 2;
-  const zc = h / 2;
-  const names = ["1 FASTER", "2 SMALLER", "3 WAITING"];
-  const cord = (x0: number, x1: number, dash = false) => pline([iso.p(x0, mid, zc), iso.p(x1, mid, zc)], dash ? "hid" : "e");
-  let s = `<g class="stage">`;
-  // back to front along x: the cord into a block is drawn before it, the one out of it after
-  for (let i = 0; i < 3; i++) {
-    const x = i * pitch;
-    const wait = i === 2;
-    let inner = i === 0 ? cord(-46, 0) : "";
-    inner += box(iso, x, 0, 0, u, u, h, { cls: i === 1 ? "acc" : wait ? "ghostbox" : "" });
-    if (i === 0) {
-      inner += pline([iso.p(x + 20, mid, h), iso.p(x + 32, mid + 13, h), iso.p(x + 56, mid - 13, h)], "e");
-    } else if (i === 1) {
-      // the loop: an open ring with an arrow head, going round until the condition holds
-      const r = 22;
-      const a1 = Math.PI * 1.72;
-      inner += pline(ringPts(iso, [x + mid, mid, h], r, "xy", 48, r, 0, a1), "e");
-      const tip: [number, number] = [x + mid + Math.cos(a1) * r, mid + Math.sin(a1) * r];
-      inner += pline([iso.p(tip[0] - 11, tip[1] - 3, h), iso.p(tip[0], tip[1], h), iso.p(tip[0] + 1, tip[1] - 12, h)], "e");
-    }
-    const a = iso.p(x + mid, u, 0);
-    inner += lab(a, names[i], a[0] - 26, a[1] + 44, "l");
-    inner += cord(x + u, x + u + (wait ? 40 : 34), wait);
-    s += part(i, iso.v(i * 26, 0, 0), inner, `step${i + 1}`);
-    if (wait) continue;
-    // the handoff note, standing across the cord
-    const nx = x + u + 34;
-    const w = 58;
-    const top = 58;
-    const y0 = mid - w / 2;
-    const later = i === 1;
-    let note = box(iso, nx, y0, -2, 5, w, top, { cls: "acc-soft" });
-    const lines = [0.8, 0.95, 0.6, 0.85].slice(0, later ? 2 : 4);
-    note += onPlane(iso, [nx + 5, y0 + w, top - 2], [0, -1, 0], [0, 0, -1], lines.map((k, n) => stripe(9, 13 + n * 10, (w - 18) * k)).join(""));
-    note += cord(nx + 5, (i + 1) * pitch, later);
-    const b = iso.p(nx + 2, y0, top - 2);
-    if (i === 0) note += lab(b, "HANDOFF NOTE", b[0] + 34, b[1] - 34, "r");
-    s += part(i, iso.v(i * 26 + 13, 0, 0), note, `handoff${i + 1}`);
+/* ---- the domino figure: one Accept sets off the steps, each one knocks over the next ---- */
+const DOM = { th: 24, w: 84, h: 134, gap: 74, yaw: -10 };
+const domIso = new Iso(200, 210, 1, DOM.yaw);
+/** How far a tile tips before it rests on a next one that is itself tipped by b. */
+function restOn(b: number): number {
+  const { th, h, gap } = DOM;
+  const gapLeft = (a: number) => {
+    const z = h * Math.cos(a);
+    const back = gap + th - th * Math.cos(b) + ((z - th * Math.sin(b)) / Math.cos(b)) * Math.sin(b);
+    return back - (th + h * Math.sin(a));
+  };
+  let lo = b;
+  let hi = 1.45;
+  for (let k = 0; k < 24; k++) {
+    const m = (lo + hi) / 2;
+    if (gapLeft(m) > 0) lo = m; else hi = m;
   }
-  s += "</g>";
+  return lo;
+}
+/** s runs from 0 (all standing) over 1 (the first touches the second) to 2 (the second touches the third); c tips the third. */
+function tips(s: number, c: number): [number, number, number] {
+  const full = restOn(0);
+  if (s <= 1) return [full * Math.max(0, s), 0, c];
+  const b = s >= 2 ? restOn(c) : full * (s - 1);
+  return [restOn(b), b, c];
+}
+function dominoTile(i: number, a: number, hot: boolean, name: string): string {
+  const { th, h, gap } = DOM;
+  const m = DOM.w / 2;
+  const [c, n] = [Math.cos(a), Math.sin(a)];
+  const at = (t: number, u: number, y: number, z: number): Pt => {
+    const [k, l] = [Math.cos(t), Math.sin(t)];
+    return domIso.p(i * gap + th + (u - th) * k + z * l, y, z * k - (u - th) * l);
+  };
+  const q = (u: number, y: number, z: number) => at(a, u, y, z);
+  const r = (DOM.yaw * Math.PI) / 180;
+  const front = (Math.cos(r) + Math.sin(r)) * c > n;
+  const u = front ? th : 0;
+  const face = [q(u, -m, 0), q(u, m, 0), q(u, m, h), q(u, -m, h)];
+  const side = [q(0, m, 0), q(th, m, 0), q(th, m, h), q(0, m, h)];
+  const top = [q(0, -m, h), q(th, -m, h), q(th, m, h), q(0, m, h)];
+  // the label text stays put while its line follows the tile
+  const home = at(tips(2, 0)[i], th / 2, m, 0);
+  return (
+    `<g class="box ${hot ? "acc" : ""}">${poly(face, front ? "e fr" : "e ft")}${poly(side, "e fl")}${poly(top, "e ft")}</g>` +
+    lab(q(th / 2, m, 0), name, home[0] - 34, home[1] + 58, "l")
+  );
+}
+function dominoButton(h: number): string {
+  const b = domIso.p(-70, -27, 12);
+  return (
+    cyl(domIso, -70, 0, 0, h, 27, { cls: "acc" }) +
+    pline([domIso.p(-82, 1, h), domIso.p(-73, 10, h), domIso.p(-56, -9, h)], "e key", 'style="stroke:#fff"') +
+    lab(domIso.p(-70, -27, h), "ONE ACCEPT", b[0] - 16, b[1] - 58, "l")
+  );
+}
+const DOM_REST = ["1 DONE", "2 RUNNING", "3 NEXT"];
+
+/** Replays the fall: the tiles stand up, Accept is pressed, and they knock each other over into the resting pose. */
+function playDominoes(svg: SVGSVGElement): () => void {
+  const get = (n: string) => svg.querySelector(`[data-part="${n}"]`)!;
+  const [btn, ...tiles] = ["accept", "tile1", "tile2", "tile3"].map(get);
+  const draw = (s: number, c: number, press: number, hot: number, names: string[]) => {
+    btn.innerHTML = dominoButton(12 - 8 * press);
+    tips(s, c).forEach((a, i) => (tiles[i].innerHTML = dominoTile(i, a, hot === i, names[i])));
+  };
+  const wait = ["1 NEXT", "2 WAITING", "3 WAITING"];
+  const first = ["1 RUNNING", "2 NEXT", "3 WAITING"];
+  const [RISE, PRESS, FALL1, FALL2, ROCK] = [460, 340, 430, 380, 700];
+  let raf = 0;
+  let t0 = 0;
+  const frame = (now: number) => {
+    t0 ||= now;
+    let t = now - t0;
+    if (t < RISE) {
+      const k = t / RISE;
+      draw(2 * (1 - k * k * (3 - 2 * k)), 0, 0, -1, wait);
+    } else if ((t -= RISE) < PRESS) draw(0, 0, Math.sin((Math.PI * t) / PRESS), -1, wait);
+    else if ((t -= PRESS) < FALL1) draw((t / FALL1) ** 2, 0, 0, 0, first);
+    else if ((t -= FALL1) < FALL2) draw(1 + (t / FALL2) ** 1.5, 0, 0, 1, DOM_REST);
+    else if ((t -= FALL2) < ROCK) {
+      // the third one is only nudged: it rocks and stays up
+      const k = t / ROCK;
+      draw(2, 0.1 * (1 - k) ** 2 * Math.abs(Math.sin(k * Math.PI * 3)), 0, 1, DOM_REST);
+    } else {
+      draw(2, 0, 0, 1, DOM_REST);
+      raf = 0;
+      return;
+    }
+    raf = requestAnimationFrame(frame);
+  };
+  return () => {
+    if (raf) return;
+    t0 = 0;
+    raf = requestAnimationFrame(frame);
+  };
+}
+
+function thread(): Fig {
+  let s = `<g class="stage">`;
+  // room for the first tile when it stands up
+  s += `<path d="M${domIso.p(0, -DOM.w / 2, DOM.h).map(f).join(" ")}h1" fill="none"/>`;
+  s += part(0, [0, 0], box(domIso, -120, -66, -8, 330, 132, 8), "floor") + part(0, [0, 0], dominoButton(12), "accept");
+  tips(2, 0).forEach((a, i) => (s += part(i + 1, [0, 0], dominoTile(i, a, i === 1, DOM_REST[i]), `tile${i + 1}`)));
   return {
     id: "thread",
     no: "FIG.012",
     tag: "ONE WISH AFTER ANOTHER",
-    color: "#34527a",
-    rest: 0.15,
-    hov: 1,
-    title: "Three blocks strung on one line with notes between them",
-    desc: "The first block has a tick because it is done. The second is coloured and has a circling arrow because it is running. The third is an empty outline because it is waiting. A handoff note stands on the line between each pair.",
-    svg: s,
+    color: "#e8442e",
+    rest: 0,
+    hov: 0,
+    title: "Three dominoes set off by one accept button",
+    desc: "The first domino is down and marked done. It rests on the coloured second one, which is running and leans on the third. The third still stands and is next.",
+    svg: s + "</g>",
+    play: playDominoes,
   };
 }
 
