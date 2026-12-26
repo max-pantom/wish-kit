@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // wish-status: where a wish stands, on one screen. Read-only.
-// Usage: npx github:max-pantom/wish-kit status [slug]   (no slug: the most recently updated wish)
+// Usage: npx github:max-pantom/wish-kit status [slug]   (no slug: an unfinished thread, then the most recently updated wish)
 // Looks in .wish/ here and in this repo's other git worktrees, since a wish may run in its own worktree.
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -18,9 +18,12 @@ const span = (ms) => {
 const top = git(process.cwd(), "rev-parse", "--show-toplevel").stdout?.trim() || process.cwd();
 const trees = (git(top, "worktree", "list", "--porcelain").stdout ?? "").split("\n").filter((l) => l.startsWith("worktree ")).map((l) => l.slice(9));
 const found = [];
+const threads = [];
 for (const root of new Set([top, ...trees])) {
   const base = join(root, ".wish");
   if (!existsSync(base)) continue;
+  const file = join(base, "thread.json");
+  if (existsSync(file)) threads.push({ file, t: statSync(file).mtimeMs });
   for (const e of readdirSync(base, { withFileTypes: true })) {
     if (!e.isDirectory()) continue;
     const dir = join(base, e.name);
@@ -30,7 +33,31 @@ for (const root of new Set([top, ...trees])) {
 }
 found.sort((a, b) => b.t - a.t);
 const want = process.argv[2];
+
+// A thread: one line per step. A finished one is not shown, except when it is all there is.
+threads.sort((a, b) => b.t - a.t);
+let shown = false;
+if (!want) for (const { file } of threads) {
+  let th;
+  try { th = JSON.parse(read(file)); } catch { console.error(`wish-status: ${file} is not valid JSON; skipped`); continue; }
+  const steps = Array.isArray(th?.steps) ? th.steps : [];
+  if (!steps.length || (th.status === "done" && found.length)) continue;
+  const mark = { done: "ok", running: "..", failed: "!!", skipped: "--" };
+  const at = steps.filter((x) => x.status === "done").length;
+  console.log(`thread: ${clean(th.title) || "untitled"} [${clean(th.status) || "state not recorded"}${th.auto ? ", auto" : ""}] ${at} of ${steps.length} done`);
+  const w = Math.min(44, Math.max(...steps.map((x) => clean(x.goal || x.slug).length)));
+  steps.forEach((x, i) => {
+    const goal = clean(x.goal || x.slug);
+    const tail = x.status === "done" ? clean(x.result) || "done" : `${clean(x.status) || "waiting"}${x.doneWhen ? `, done when ${clean(x.doneWhen)}` : ""}`;
+    console.log(`  ${mark[x.status] ?? "  "} ${clean(x.n ?? i + 1)}. ${(goal.length > w ? `${goal.slice(0, w - 3)}...` : goal).padEnd(w)}  ${tail}${x.note ? ` (${clean(x.note)})` : ""}`);
+  });
+  if (th.status === "paused" || th.status === "stopped") console.log("  carry on with: /wish resume");
+  shown = true;
+  break;
+}
 const w = want ? found.find((f) => f.slug === want) : found[0];
+if (!w && shown) process.exit(0);
+if (shown) console.log("");
 if (!w) {
   console.error(want ? `wish-status: no wish '${clean(want)}'. Found: ${found.map((f) => clean(f.slug)).join(", ") || "none"}` : "wish-status: no wish found in .wish/");
   process.exit(2);
@@ -66,6 +93,7 @@ if (isNum(d.baseline)) {
   const next = rungs.find((g) => (low ? cur > g.value : cur < g.value));
   row("next", next ? `${clean(next.label)} at ${val(next.value)}` : rungs.length ? "every rung reached" : "");
 }
+if (d.loop?.until) row("loop", `until ${clean(d.loop.until).replace(/^until /i, "")}, round ${clean(d.loop.round)} of ${clean(d.loop.maxRounds)}`);
 const budget = typeof d.budget === "number" ? `${d.budget} tries` : clean(d.budget);
 const maxTries = budget.match(/(\d+)\s*tr(?:y|ies)/i)?.[1];
 const time = budget.match(/(\d+(?:\.\d+)?)\s*(h|m)/i);

@@ -981,7 +981,67 @@ function steps(): Fig {
   };
 }
 
-export const FIGS: Record<string, () => Fig> = { hero, loop, card, modes, lock, ladder, install, defaults, viz, evals, steps };
+/** A thread of wishes: blocks strung on one line, a handoff note between each, the last one still waiting. */
+function thread(): Fig {
+  const iso = new Iso(150, 170, 0.96, -24);
+  const u = 74; // block size
+  const h = 56;
+  const pitch = 158;
+  const mid = u / 2;
+  const zc = h / 2;
+  const names = ["1 FASTER", "2 SMALLER", "3 WAITING"];
+  const cord = (x0: number, x1: number, dash = false) => pline([iso.p(x0, mid, zc), iso.p(x1, mid, zc)], dash ? "hid" : "e");
+  let s = `<g class="stage">`;
+  // back to front along x: the cord into a block is drawn before it, the one out of it after
+  for (let i = 0; i < 3; i++) {
+    const x = i * pitch;
+    const wait = i === 2;
+    let inner = i === 0 ? cord(-46, 0) : "";
+    inner += box(iso, x, 0, 0, u, u, h, { cls: i === 1 ? "acc" : wait ? "ghostbox" : "" });
+    if (i === 0) {
+      inner += pline([iso.p(x + 20, mid, h), iso.p(x + 32, mid + 13, h), iso.p(x + 56, mid - 13, h)], "e");
+    } else if (i === 1) {
+      // the loop: an open ring with an arrow head, going round until the condition holds
+      const r = 22;
+      const a1 = Math.PI * 1.72;
+      inner += pline(ringPts(iso, [x + mid, mid, h], r, "xy", 48, r, 0, a1), "e");
+      const tip: [number, number] = [x + mid + Math.cos(a1) * r, mid + Math.sin(a1) * r];
+      inner += pline([iso.p(tip[0] - 11, tip[1] - 3, h), iso.p(tip[0], tip[1], h), iso.p(tip[0] + 1, tip[1] - 12, h)], "e");
+    }
+    const a = iso.p(x + mid, u, 0);
+    inner += lab(a, names[i], a[0] - 26, a[1] + 44, "l");
+    inner += cord(x + u, x + u + (wait ? 40 : 34), wait);
+    s += part(i, iso.v(i * 26, 0, 0), inner, `step${i + 1}`);
+    if (wait) continue;
+    // the handoff note, standing across the cord
+    const nx = x + u + 34;
+    const w = 58;
+    const top = 58;
+    const y0 = mid - w / 2;
+    const later = i === 1;
+    let note = box(iso, nx, y0, -2, 5, w, top, { cls: "acc-soft" });
+    const lines = [0.8, 0.95, 0.6, 0.85].slice(0, later ? 2 : 4);
+    note += onPlane(iso, [nx + 5, y0 + w, top - 2], [0, -1, 0], [0, 0, -1], lines.map((k, n) => stripe(9, 13 + n * 10, (w - 18) * k)).join(""));
+    note += cord(nx + 5, (i + 1) * pitch, later);
+    const b = iso.p(nx + 2, y0, top - 2);
+    if (i === 0) note += lab(b, "HANDOFF NOTE", b[0] + 34, b[1] - 34, "r");
+    s += part(i, iso.v(i * 26 + 13, 0, 0), note, `handoff${i + 1}`);
+  }
+  s += "</g>";
+  return {
+    id: "thread",
+    no: "FIG.012",
+    tag: "ONE WISH AFTER ANOTHER",
+    color: "#34527a",
+    rest: 0.15,
+    hov: 1,
+    title: "Three blocks strung on one line with notes between them",
+    desc: "The first block has a tick because it is done. The second is coloured and has a circling arrow because it is running. The third is an empty outline because it is waiting. A handoff note stands on the line between each pair.",
+    svg: s,
+  };
+}
+
+export const FIGS: Record<string, () => Fig> = { hero, loop, card, modes, lock, ladder, install, defaults, viz, evals, steps, thread };
 export const frame = { W, H };
 void pts;
 void cls;

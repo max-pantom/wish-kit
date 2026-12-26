@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Changelog — wish</title>
-    <meta name="description" content="What changed in each wish release: status, stricter proofs, tests with real agents, the visual report, and more." />
+    <meta name="description" content="What changed in each wish release: threads and loops, status, stricter proofs, tests with real agents, the visual report, and more." />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#fafafa" />
     <link rel="canonical" href="https://wish.primitive8.cc/changelog" />
@@ -49,6 +49,33 @@
             What changed in each release. Update in place with <code>npx github:max-pantom/wish-kit</code>; it keeps your <code>.wish.json</code>. The same history lives in
             <a href="https://github.com/max-pantom/wish-kit/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">CHANGELOG.md</a>.
           </p>
+        </section>
+
+        <section id="v0-4-0" aria-labelledby="h-v040">
+          <h2 id="h-v040"><span class="mono n">0.4.0</span>Threads, loops and resume <span class="mono n">2026-12-26</span></h2>
+          <p data-reveal>
+            Line up several wishes and accept them once. Wish runs them one at a time, and each step starts from a note the last one left.
+          </p>
+          <figure class="fig" data-fig="thread">
+            <figcaption>
+              <span class="mono cap-no">FIG.012</span>
+              Hover to pull the thread apart. One wish is done, one is going round until it hits its target, and one is waiting. The notes between them say what changed.
+            </figcaption>
+          </figure>
+
+          <h3 class="mono sub-h">Added</h3>
+          <ul class="plain" data-reveal>
+            <li><b>Threads.</b> <code>/wish --thread make it faster, then smaller, then add a flag</code>. One plan, one Accept, then one step at a time, each with its own locked proof and branch.</li>
+            <li><b>Done when.</b> Every step ends on something a command can decide: a number, tests passing, a build succeeding. A failed step stops the thread, so nothing piles up on top of it.</li>
+            <li><b>Handoff notes.</b> A finished step writes down what changed, what is unfinished and which files it touched. The next step starts from that.</li>
+            <li><b>Earlier wins stay won.</b> Finished steps are checked again during the later ones, and a try that breaks one is rejected.</li>
+            <li><b><code>--auto</code>.</b> Runs a thread without asking between steps. It still stops when one fails.</li>
+            <li><b><code>--loop "until export &lt; 200ms"</code>.</b> Retries one wish with a new approach each round, up to 5 rounds by default. It rewrites the approach, never the target or the proof.</li>
+            <li><b><code>/wish resume</code>.</b> Carries on a thread, a loop or a single wish, even in a new session.</li>
+            <li><b><code>/wish status</code></b> lists the steps of an unfinished thread and the round a loop is on.</li>
+            <li><b>New <code>.wish.json</code> settings.</b> <code>auto</code> runs every thread without asking. <code>loop</code> sets the most rounds, the budget of each and when to give up.</li>
+          </ul>
+          <p data-reveal><a href="https://github.com/max-pantom/wish-kit/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer">Release notes on GitHub</a></p>
         </section>
 
         <section id="v0-3-0" aria-labelledby="h-v030">

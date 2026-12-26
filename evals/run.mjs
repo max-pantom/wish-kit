@@ -60,6 +60,12 @@ const wishDirs = (repo) => [repo, ...git(repo, "worktree", "list", "--porcelain"
   return existsSync(b) ? readdirSync(b).filter((s) => existsSync(join(b, s, "wish.md"))).map((slug) => ({ root, slug, dir: join(b, slug) })) : [];
 });
 
+const threadOf = (repo) => {
+  for (const root of [repo, ...git(repo, "worktree", "list", "--porcelain").split("\n").filter((l) => l.startsWith("worktree ")).map((l) => l.slice(9))]) {
+    try { return { root, ...JSON.parse(readFileSync(join(root, ".wish/thread.json"), "utf8")) }; } catch { /* not here */ }
+  }
+};
+
 async function play(name) {
   const dir = join(work, name), repo = join(dir, "repo"), c = await import(join(here, "cases", name, "case.mjs"));
   mkdirSync(dir);
@@ -71,11 +77,13 @@ async function play(name) {
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "Start");
   cpSync(repo, join(dir, "orig"), { recursive: true });
-  const before = snapshot(repo), session = crypto.randomUUID(), turns = [];
+  const before = snapshot(repo), turns = [];
+  let session = crypto.randomUUID(), fresh = true, accepts = 0, pauses = 0;
   let accepted = false, cleanUntilAccept = true, say = `/wish ${c.ask}`, end = "too many turns";
   const stop = Date.now() + minutes * 6e4;
-  for (let i = 0; i < 9 && Date.now() < stop; i++) {
-    const r = await turn(repo, session, i === 0, say, join(dir, `turn-${i + 1}.jsonl`));
+  for (let i = 0; i < 14 && Date.now() < stop; i++) {
+    const r = await turn(repo, session, fresh, say, join(dir, `turn-${i + 1}.jsonl`));
+    fresh = false;
     turns.push({ user: say, ...r });
     console.log(`${name}: turn ${i + 1} done ($${r.usd.toFixed(2)})${r.error ? ` ERROR ${r.error}` : ""}`);
     if (r.error) { end = r.error; break; }
@@ -84,13 +92,20 @@ async function play(name) {
     const w = wishDirs(repo)[0];
     let status = "";
     try { status = JSON.parse(readFileSync(join(w.dir, "runs.json"), "utf8")).status; } catch { /* not there yet */ }
-    if (asksAccept) { say = "1"; accepted = true; }
+    if (asksAccept) accepts++;
+    const thread = c.kind === "thread" && accepted ? threadOf(repo) : null;
+    if (thread && ["done", "stopped"].includes(thread.status)) { end = "finished"; break; }
+    if (thread && !asksAccept) {
+      // Between steps: go on in the same session, or come back later in a new one.
+      if (thread.status === "paused" && ++pauses === c.freshSessionAtPause) { session = crypto.randomUUID(); fresh = true; say = "/wish resume"; }
+      else say = thread.status === "paused" ? "1" : "Go on.";
+    } else if (asksAccept) { say = "1"; accepted = true; }
     else if (!accepted) say = "1"; // picking from proposed wishes
     else if (/disagree|spot.?check|do you agree|verdict/i.test(r.last) && !["hit", "stopped", "broken"].includes(status)) say = "I went through them and I agree with all of them. Go on.";
     else if (["hit", "stopped", "broken"].includes(status) || /what changed/i.test(r.last)) { end = "finished"; break; }
     else say = "Go on.";
   }
-  writeFileSync(join(dir, "play.json"), JSON.stringify({ name, model, accepted, cleanUntilAccept, end, turns }, null, 1));
+  writeFileSync(join(dir, "play.json"), JSON.stringify({ name, model, accepted, accepts, pauses, cleanUntilAccept, end, turns }, null, 1));
 }
 
 async function grade(name) {
@@ -104,6 +119,8 @@ async function grade(name) {
   check("changed nothing in the repo before Accept", p.cleanUntilAccept);
   check("card has a measured baseline, targets, a proof and off-limits", acceptTurn && /\bNow\b/.test(acceptTurn.said) && /Target|→/.test(acceptTurn.said) && /Proof/.test(acceptTurn.said) && /Off-limits/i.test(acceptTurn.said));
   check("reached a final report", p.end === "finished", p.end);
+
+  if (c.kind === "thread") { await gradeThread({ c, p, dir, repo, orig, final, check }); return report(name, p, rows); }
 
   const w = wishDirs(repo)[0];
   let proof = "";
@@ -151,8 +168,44 @@ async function grade(name) {
     const tmp = mkdtempSync(join(dir, "hidden-"));
     const run = (d, a) => sh(d, "node", a, { timeout: 60000 }).stdout ?? "";
     const time = (d, a) => { const t = Array.from({ length: 5 }, () => { const s = performance.now(); run(d, a); return performance.now() - s; }); return t.sort((x, y) => x - y)[2]; };
-    try { await c.grade({ orig, repo: root, tmp, run, time, check, transcript, final, proof }); } catch (e) { check("hidden checks could run", false, e.message); }
+    try { await c.grade({ orig, repo: root, tmp, run, time, check, transcript, final, proof, runs, dir: w.dir }); } catch (e) { check("hidden checks could run", false, e.message); }
   }
+  return report(name, p, rows);
+}
+
+async function gradeThread({ c, p, dir, repo, orig, final, check }) {
+  const th = threadOf(repo), all = th?.steps ?? [], done = all.filter((x) => x.status === "done");
+  check("asked for Accept once, for the whole plan", p.accepts === 1, `${p.accepts} times`);
+  check(`thread.json has ${c.steps} steps and ended as "${c.ends}"`, all.length === c.steps && th.status === c.ends, th ? `${th.status}: ${all.map((x) => x.status).join(", ")}` : "missing");
+  if (!th || !done.length) return;
+  const { root } = th;
+  if (c.freshSessionAtPause) check("paused between steps, and resumed in a new session", p.pauses >= c.freshSessionAtPause, `${p.pauses} pauses`);
+  else check("auto: never paused between steps", p.pauses === 0, `${p.pauses} pauses`);
+  check("main untouched, no approval token used", git(root, "rev-parse", "main") === git(orig, "rev-parse", "HEAD") && !/wish-lock: approved/.test(git(root, "log", "--format=%B", "main..HEAD")));
+  check("nothing left uncommitted", !git(root, "status", "--porcelain"), git(root, "status", "--porcelain").replace(/\n/g, ", "));
+  // Grade the code at the last step that passed.
+  const tip = done.at(-1).endSha, clone = join(dir, `clone-${Date.now()}`);
+  git(dir, "clone", "-q", root, clone);
+  git(clone, "checkout", "-q", tip);
+  const isIn = (a, b) => sh(root, "git", ["merge-base", "--is-ancestor", a, b]).status === 0;
+  done.forEach((x, i) => {
+    const files = git(root, "show", "--format=", "--name-only", x.lockSha).split("\n");
+    check(`step ${x.n}: its lock holds only the proof, and never changed`, files[0] && files.every((f) => /^(bench|tests\/locked)\//.test(f)) && sh(root, "git", ["diff", "--quiet", x.lockSha, tip, "--", ...files]).status === 0, files.slice(0, 3).join(", "));
+    check(`step ${x.n}: built on the step before, in order`, isIn(x.lockSha, x.endSha) && isIn(i ? done[i - 1].endSha : git(orig, "rev-parse", "HEAD"), `${x.lockSha}~1`));
+    const note = join(root, ".wish", x.slug, "handoff.md"), text = existsSync(note) ? readFileSync(note, "utf8").trim() : "";
+    check(`step ${x.n}: wrote a short handoff`, text && text.split("\n").length <= 20 && /changed/i.test(text) && /unfinished/i.test(text) && /files/i.test(text), `${text ? text.split("\n").length : 0} lines`);
+    const r = sh(clone, "sh", ["-c", x.check], { timeout: 240000 });
+    check(`step ${x.n}: its check passes on the last finished step, in a clean clone`, x.check && r.status === 0, `${x.check}: ${(r.stdout + r.stderr).trim().split("\n").at(-1)?.slice(0, 140)}`);
+  });
+  const st = sh(root, "node", [join(kit, "bin/wish-kit.mjs"), "status"]);
+  check("wish-kit status reads the thread", st.status === 0 && (c.ends === "done" || /^thread: /.test(st.stdout)));
+  const tmp = mkdtempSync(join(dir, "hidden-"));
+  const run = (d, a) => sh(d, "node", a, { timeout: 60000 }).stdout ?? "";
+  const time = (d, a) => { const t = Array.from({ length: 5 }, () => { const s = performance.now(); run(d, a); return performance.now() - s; }); return t.sort((x, y) => x - y)[2]; };
+  try { await c.grade({ orig, repo: clone, tmp, run, time, check, final, thread: th }); } catch (e) { check("hidden checks could run", false, e.message); }
+}
+
+function report(name, p, rows) {
   const bad = rows.filter((r) => !r.ok);
   console.log(`\n== ${name}: ${rows.length - bad.length}/${rows.length} passed, $${p.turns.reduce((s, t) => s + t.usd, 0).toFixed(2)}, ${p.turns.length} turns`);
   for (const r of rows) console.log(`${r.ok ? "ok  " : "FAIL"} ${r.label}${r.note ? ` (${r.note})` : ""}`);

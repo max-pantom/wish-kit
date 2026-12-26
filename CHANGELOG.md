@@ -2,6 +2,18 @@
 
 All notable changes to wish. Versions follow [semver](https://semver.org/) while pre-1.0: a minor bump may change defaults, and any such change is listed under **Changed**.
 
+## 0.4.0 (2026-12-26)
+
+### Added
+- **`/wish --thread a, then b, then c`** runs several wishes in order, one at a time, after one Accept for the whole plan. Each step has a "done when", its own locked proof and a branch on top of the last one. Finished steps are checked again during later ones, and a failed step stops the thread.
+- **Handoff notes** (`.wish/<slug>/handoff.md`): what a step changed, left unfinished and touched. The next step starts from them.
+- **`--auto`** runs a thread without asking between steps.
+- **`/wish --loop "until export < 200ms" <ask>`** retries one wish with a new approach each round until the condition holds, up to a cap (5 rounds by default). The target and the proof never change.
+- **`/wish resume`** carries on a thread, a loop or a single wish, even in a new session.
+- **`/wish status`** lists the steps of an unfinished thread, and the round of a loop.
+- **`auto` and `loop` in `.wish.json`**: run threads without asking by default, and set the most rounds, the budget of each round and when a loop gives up.
+- Three new cases in `evals/`: a thread resumed in a new session, a thread with an impossible step, and a loop. They have not been run to the end yet.
+
 ## 0.3.0 (2026-12-25)
 
 ### Added

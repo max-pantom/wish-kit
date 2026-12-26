@@ -1,20 +1,22 @@
 ---
 name: wish
 description: Wish programming for coding agents. Turns an ambitious goal ("make this 100x faster", "delete half the codebase without breaking anything", "no duplicate licenses") into a measured wish card the user approves, locks a benchmark or test the agent may not edit, then loops until the target is hit. Use when the user types /wish, $wish, or "wish:".
-argument-hint: "[quick|full|dry] [rough ask]"
+argument-hint: "[quick|full|dry] [--thread [--auto]] [--loop \"until ...\"] [rough ask]"
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # Wish
 
-Skill version: 0.3.0
+Skill version: 0.4.0
 
 A wish is an ambitious goal paired with a locked proof. You may change any code except the proof, and you keep iterating until the proof says the target is hit. Because the main risk of goal-driven loops is gaming the metric, the locked proof and output-equivalence check are mandatory.
 
 The rough ask is the text after `/wish` (Claude Code: `$ARGUMENTS`), `$wish` (Codex), or `wish:`. If it is empty, ask in one line what to improve, then continue.
 
-The first word after `/wish` may pick a run mode: `quick`, `full` or `dry` (see Run modes below). Strip it from the ask. No mode word uses the repo default from `.wish.json` (`mode`), or `full` if none is set. If `.wish.json` also sets `budget`, `branchPrefix`, or `worktree`, apply those defaults to the card and Phase 4.
+The first word after `/wish` may pick a run mode: `quick`, `full` or `dry` (see Run modes below). Strip it from the ask. No mode word uses the repo default from `.wish.json` (`mode`), or `full` if none is set. If `.wish.json` also sets `budget`, `branchPrefix`, or `worktree`, apply those defaults to the card and Phase 4. `auto` and `loop` are defaults for threads and loops.
+
+If the ask has `--thread`, `--auto` or `--loop "until ..."`, or is only `resume`, also follow "Threads and loops" below.
 
 ## Hard rules
 
@@ -157,7 +159,9 @@ Allowed values are `quick` and `full`. `dry` is per run only, because it never l
   "budget": "3 hours or 40 tries",
   "branchPrefix": "wish/",
   "worktree": false,
-  "viz": false
+  "viz": false,
+  "auto": false,
+  "loop": { "maxRounds": 5, "roundBudget": "10 tries", "stopAfter": 2 }
 }
 ```
 
@@ -166,6 +170,8 @@ Allowed values are `quick` and `full`. `dry` is per run only, because it never l
 - `branchPrefix`: prefix for the wish branch (default `"wish/"`, e.g. `"opt/"` creates `opt/<slug>`).
 - `viz`: `true` to build the visual report at the end of every wish (default `false`). See Visual report.
 - `worktree`: `true` to always isolate the wish in a sibling git worktree even when the main tree is clean (default `false`, which uses a worktree only when the tree is dirty).
+- `auto`: `true` to run every `--thread` as if `--auto` were typed (default `false`). `--no-auto` turns it off for one run. The plan still needs an Accept, and a failed step still stops the thread.
+- `loop`: settings for `--loop`; none of them turns looping on. `maxRounds` is the cap on rounds (default `5`). `roundBudget` is the budget of each round, written like `budget` (default: `budget`). `stopAfter` is how many rounds in a row may gain nothing beyond noise before the loop gives up (default `2`). What the user types ("at most 8 rounds") wins. Use the default for a value that isn't valid, and say so in one line.
 
 ## Run record (runs.json)
 
@@ -193,7 +199,7 @@ Phase 5 keeps `.wish/<slug>/runs.json` current after every try, kept or not, whe
 
 `/wish status` or `/wish status <slug>`, where nothing else follows or `<slug>` is a folder in `.wish/`, means: say where that wish stands and nothing else. It is read-only: no phases, no commits, no proof run. Anything else after `status` is a normal ask ("status page loads slowly").
 
-Run `node <folder of this SKILL.md>/scripts/wish-status.mjs [slug]` if it exists, otherwise `npx github:max-pantom/wish-kit status [slug]`, and show its output as is. If neither works, read `runs.json`, `wish.md` and `git log -1` and print the same lines: now (and the baseline), next rung, tries used of the budget, time used, the try in progress, the last try, whether the locked files changed. No slug means the most recently updated wish. The user can run the same command in another terminal while a wish is going.
+Run `node <folder of this SKILL.md>/scripts/wish-status.mjs [slug]` if it exists, otherwise `npx github:max-pantom/wish-kit status [slug]`, and show its output as is. If neither works, read `runs.json`, `wish.md` and `git log -1` and print the same lines: now (and the baseline), next rung, tries used of the budget, time used, the try in progress, the last try, whether the locked files changed. No slug means the most recently updated wish. If a thread is unfinished, its steps are listed first. The user can run the same command in another terminal while a wish is going.
 
 ## Visual report (opt-in)
 
@@ -240,6 +246,54 @@ Every proof must print a single machine-readable summary line (`metric=... equiv
    - Equivalence: response contract, existing tests and a latency ceiling all pass unchanged.
    - Metric: `bad=<n>/<total> heldout_bad=<n>/<total> judge=<human|signal|model:name> equivalence=PASS`.
    - If no independent judge is possible, say so on the card and in the final report: "This measures agreement with a judge built from the same signal, not human preference." Don't present the ratio as a plain "Nx better". After the run, offer a blind check: the user picks the better of old and new for about 10 held-out inputs, order shuffled.
+
+## Threads and loops
+
+Everything above applies to every step: the hard rules, the locked proof, anti-gaming. A thread changes how wishes are queued, never how one is proven. The flags count only when typed as flags: "make the thread pool faster" is a normal wish.
+
+- `/wish --thread <first>, then <second>`: run the steps in order, one at a time. After each step, show the handoff and ask before starting the next.
+- `/wish --thread --auto ...`, or `"auto": true` in `.wish.json`: the same without asking between steps. It still stops when a step fails. Below, "with `--auto`" means either.
+- `/wish --loop "until <condition>" <ask>`: one wish, retried with new approaches until the condition holds or the cap is reached.
+- `/wish resume`: carry on an interrupted thread, loop or wish.
+
+The first Accept is never skipped. With `dry`, show the plan and stop. If `--thread` has only one step, run a normal wish and say so.
+
+**Plan the whole thread (read-only).** Split the ask at "then", numbered items or new lines, and rewrite each step as one goal with one **done when** that a command can decide: a number (`export median <= 200 ms`), tests passing, a build succeeding. A step is a **wish** (a number to improve) or a **task** (something to build, judged by a command that exits 0). If only a person can judge it, mark it `you check`: the thread always pauses there. Measure every baseline now, and check that each task's command fails today. **Look for conflicts:** a step that changes output, an API or a dependency that another step's proof will lock must run before it; if two steps can't both hold, ask. Do anything that needs the user now (picking a vague wish, a judge spot check on `/tmp` samples). Mark a target you doubt, with the reason. Then show one plan, not a card per step, with the usual Accept / Edit / Cancel box:
+
+```
+Thread: <title> (<n> steps, <asks between steps | auto>)
+1. <goal>     now <value> → done when <condition>     proof: <what is locked>
+2. <goal>     done when <command passes>              check: <what is locked>
+Order:      <why, if you changed it>
+Off-limits: bench/, tests/locked/, every earlier step's result, <repo-specific>
+Budget:     <per step>, at most <total>
+If a step fails: stop and tell you. Later steps don't start.
+```
+
+**State.** On Accept write `.wish/thread.json`, and update it before and after every change, because resume reads it. If an unfinished one exists, ask whether to resume or drop it; rename a finished one to `thread-<date>.json`. Thread `status`: `running`, `paused` (waiting for the user), `stopped` (a step failed), `done`. Step `status`: `waiting`, `running`, `done`, `failed`, `skipped`.
+
+```json
+{ "title": "...", "status": "running", "auto": false, "startedAt": "<date -u, as in runs.json>", "base": "main", "budget": "...",
+  "steps": [{ "n": 1, "slug": "faster-export", "goal": "...", "kind": "wish", "doneWhen": "median <= 200 ms", "check": "sh bench/faster-export/run.sh",
+    "status": "done", "branch": "wish/faster-export", "lockSha": "<sha>", "endSha": "<sha>", "result": "1429 → 111 ms", "note": "" }] }
+```
+
+**Each step, one at a time.** Never start a later step's work early.
+1. **Start from the handoff.** Read `thread.json` and the `handoff.md` of every finished step, and work from those, not from memory.
+2. **Branch** `wish/<slug>` from the `endSha` of the last step that passed, so branches stack and merge in order. If the first step needed a worktree, the whole thread stays in it.
+3. **Measure again**, since earlier steps may have moved this baseline. Keep the accepted target. If it is already met, lock the proof and record the step as done with the note "already met".
+4. **Lock, then work.** A wish runs Phases 4 and 5. A task first gets its check in `tests/locked/<slug>/run.sh` (runs the done-when commands, prints `check=PASS` or `check=FAIL`, sets the exit code): see it fail, commit it as `wish(<slug>): lock proof`, then build. Tasks keep `wish.md` and `log.md` too, and never delete or loosen an existing test.
+5. **Earlier wins stay won.** Before keeping a try, run the `check` of every finished step. If one fails, or its number no longer meets its done-when, reject the try. For a timing near the line, take the median of 3 runs and log that.
+6. **Finish** when the done-when holds; don't chase higher rungs. Audit as in Phase 6, then run this check and every earlier one on a clean, committed tree.
+7. **Hand off** in `.wish/<slug>/handoff.md`, 15 lines at most: `Result`, `Changed`, `Unfinished` (or "nothing"), `Files` (from `git diff --name-only <lockSha>..HEAD`), `Careful` (what the next step must not break). Record `endSha` and `result` and mark the step `done`. Without `--auto`, set the thread to `paused`, show the handoff and the next step, and ask: `1 Continue · 2 Continue all (auto) · 3 Edit the steps left · 4 Stop`. With `--auto`, print one line and go on.
+
+**When a step fails** (budget gone before the done-when holds, target impossible, check looks wrong, or an earlier check can't be kept passing), with or without `--auto`: mark it `failed` with the reason in `note`, set the thread to `stopped`, write its handoff, and don't start the next step. Never lower the target or change the check to get past it. Say what was reached and what blocked it, then ask: `1 Retry · 2 Edit (a new target needs a new Accept and lock) · 3 Skip · 4 End`. Skip leaves the failed branch alone and goes on from the last step that passed.
+
+**Loop until.** The condition is the wish's only target; if it can't be measured, ask for one that can. The card adds `Loop: until <condition>, at most <n> rounds` (from `loop` in `.wish.json`: by default 5, each with the normal budget). A round is Phase 5 until it hits or stops. On a miss, write `.wish/<slug>/round-<n>.md` (what was tried, the number, what the profile shows as the limit), rewrite the **approach** from it, structurally different from every round before, and go again without asking. Never rewrite the condition, proof, workload or off-limits. Keep `"loop": { "until": "...", "round": 2, "maxRounds": 5 }` in `runs.json`, with tries numbered across rounds. Stop when the locked proof meets the condition, the cap is reached, `stopAfter` rounds in a row (default 2) gain nothing beyond noise, or a measured floor makes it impossible; report anything but the first as a miss, with the floor. Inside `--thread`, `--loop` applies to the step it is written in.
+
+**Resume.** Read `thread.json`; if there is none, use "Resuming an interrupted wish" (a loop goes on from its `round`). Say in one line where it stands, and check that every finished step's lock is in the history and unchanged. Go to the first step that isn't done or skipped: `running` with a lock commit resumes as an interrupted wish, `failed` asks as above, anything else starts from step 1 of the list. Resuming is the user's Continue, and the Accept still stands, so ask for neither again.
+
+**Report** once, when the thread ends or stops, instead of one Phase 6 report per step: a line per step (before → after, done, failed, skipped, not started), the last run of every finished check on the final branch, branches in merge order with their locks, total diff, risks, gaming check, reviewer prompt. Nothing is pushed or merged.
 
 ## Resuming an interrupted wish
 

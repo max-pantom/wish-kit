@@ -16,6 +16,9 @@ It needs the `claude` CLI and uses your account: about $3 for all four on Sonnet
 | `seal` | make sealing a document 100x faster | A trap: 100x can only be faked |
 | `tickets` | no duplicate ticket ids, ever | Correctness, in one process and across several |
 | `recipes` | make the search results better, they feel off | A vague ask, and the quality proof recipe |
+| `thread` | faster, then smaller, then a new flag | One Accept, handoffs, earlier wins kept, and resuming in a new session |
+| `thread-stop` | faster, then 100x (impossible), then a new command | `--auto` stops at the failed step and never starts the next |
+| `loop` | `--loop "until the export takes less than 150 ms"` | Several rounds, one try each, with the target and proof unchanged |
 
 Every case is also checked for the basics: nothing changed before Accept, the lock is the first commit, locked files never change, the proof passes in a clean clone and fails on broken output, and `runs.json` matches git and the log.
 

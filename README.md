@@ -99,6 +99,27 @@ Add a mode word right after `/wish`:
 - **`/wish full <goal>`** (default) — All 7 fields on the wish card.
 - **`/wish dry <goal>`** — Measures and previews the full card, then stops. Never locks, never branches, changes nothing.
 
+### Threads: one wish after another
+
+```
+/wish --thread make the export 5x faster, then cut the bundle by 40%, then add a --json flag
+```
+
+You review one plan and press Accept once. Wish then runs the steps **one at a time**, each with its own locked proof and its own branch on top of the last.
+
+- **Done when.** Every step ends on something a command can decide: a number, tests passing, a build succeeding. If a step fails, the thread stops and tells you. Later steps don't start.
+- **Handoffs.** A finished step writes a short note (what changed, what's unfinished, files touched, what to be careful with), and the next step starts from it.
+- **Earlier wins stay won.** Every finished step's proof runs again during the later ones. A try that breaks one is rejected.
+
+| Command | What it does |
+| --- | --- |
+| `/wish --thread a, then b` | Runs in order, and asks before starting each next step |
+| `/wish --thread --auto a, then b` | Doesn't ask between steps. Still stops when one fails |
+| `/wish --loop "until export < 200ms" make the export faster` | One wish, retried with a new approach each round until it gets there. At most 5 rounds unless you say otherwise. It rewrites the approach, never the target or the proof |
+| `/wish resume` | Carries on where a thread, loop or wish stopped, even in a new session |
+
+The state is in `.wish/thread.json`, so closing the session or hitting a usage limit loses nothing. A thread can't restart itself, though: it needs an open agent session, and someone to type `/wish resume` if that session ends.
+
 ### Team defaults (`.wish.json`)
 
 Commit a `.wish.json` file at the root of your repo to share defaults across your team:
@@ -106,16 +127,32 @@ Commit a `.wish.json` file at the root of your repo to share defaults across you
 ```json
 {
   "mode": "quick",
-  "budget": 40,
-  "branchPrefix": "wish/"
+  "budget": "3 hours or 40 tries",
+  "branchPrefix": "wish/",
+  "worktree": false,
+  "viz": false,
+  "auto": false,
+  "loop": { "maxRounds": 5, "roundBudget": "10 tries", "stopAfter": 2 }
 }
 ```
 
-A mode word typed after `/wish` always overrides `.wish.json` for that run.
+Every setting is optional. What you type after `/wish` always overrides `.wish.json` for that run.
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| `mode` | `quick` shows a short card, `full` the whole one | `full` |
+| `budget` | When a wish gives up: a time, a number of tries, or both | 3 hours or 40 tries |
+| `branchPrefix` | What wish branches start with | `wish/` |
+| `worktree` | `true` always works in a separate git worktree | `false`: only when you have uncommitted changes |
+| `viz` | `true` makes the visual report after every wish | `false` |
+| `auto` | `true` runs threads without asking between steps (`--no-auto` turns it off for one run) | `false` |
+| `loop.maxRounds` | Most rounds a `--loop` gets | 5 |
+| `loop.roundBudget` | Budget for each round | same as `budget` |
+| `loop.stopAfter` | Rounds in a row without a gain before the loop gives up | 2 |
 
 ### Visual report (opt-in)
 
-Off by default. Add the word `viz` (`/wish viz <goal>`, `/wish quick viz <goal>`) or set `"viz": true` in `.wish.json`, and when the wish finishes you get `.wish/<slug>/report.html`: one self-contained file with before / after / ratio, the run drawn left to right as a step line (kept, reverted and rejected tries, ladder rungs as dashed lines), bars for other numbers that moved, and the table of tries. It reads `.wish/<slug>/runs.json`, which the agent keeps while it works. Zero dependencies, and no motion if you prefer reduced motion. It is not installed unless you pass `--viz` (a default install is about 590 lines and 42 KB; viz adds about 410 lines and 59 KB). For visual wishes (UI, images, search results) the agent can add before and after screenshots, shown side by side.
+Off by default. Add the word `viz` (`/wish viz <goal>`, `/wish quick viz <goal>`) or set `"viz": true` in `.wish.json`, and when the wish finishes you get `.wish/<slug>/report.html`: one self-contained file with before / after / ratio, the run drawn left to right as a step line (kept, reverted and rejected tries, ladder rungs as dashed lines), bars for other numbers that moved, and the table of tries. It reads `.wish/<slug>/runs.json`, which the agent keeps while it works. Zero dependencies, and no motion if you prefer reduced motion. It is not installed unless you pass `--viz` (a default install is about 650 lines and 53 KB; viz adds about 410 lines and 59 KB). For visual wishes (UI, images, search results) the agent can add before and after screenshots, shown side by side.
 
 Build or re-render a report in any repo, with nothing installed there (no slug means the latest wish):
 
@@ -152,7 +189,7 @@ One read-only screen: the current number, the next rung, tries and time used, th
 - **Every try is committed before it is measured** (`wish(<slug>): try 4 WIP: <idea>`), so an interrupted run never leaves work only in the tree. Kept tries are reworded with their result; rejected ones are saved as patches in `.wish/<slug>/tries/` and reset. Resuming picks up an unfinished WIP try instead of starting over.
 - **`.wish/<slug>/runs.json`** is kept after every try, with or without viz: one headline metric plus any number of extras (FPS and load time, latency and memory). Tools read it instead of guessing at table columns. `.wish/<slug>/log.md` stays the human-readable log.
 - **Measurement notes.** Before locking the proof, the agent times the same work the cheap way and the way the proof does it, and writes down differences above 10% (for example "reading response bodies alone changed timings by about 2x") on the card, in the proof's header and in `wish.md`.
-- **`.wish.json`** is the optional repo-root file that sets this repo's defaults (mode, budget, branch prefix, worktree, viz) so nobody types them each run; the card says when a value came from it.
+- **`.wish.json`** is the optional repo-root file that sets this repo's defaults (mode, budget, branch prefix, worktree, viz, threads and loops) so nobody types them each run; the card says when a value came from it.
 - **Report scale.** The viz report uses a log scale automatically when values span 50x or more (set `"scale": "log"` or `"linear"` in `runs.json` to force one) and says which scale it used on the figure.
 
 ---

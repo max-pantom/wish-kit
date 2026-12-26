@@ -115,6 +115,8 @@ curl -fsSL https://raw.githubusercontent.com/max-pantom/wish-kit/main/scripts/in
 
 Report for a finished wish, nothing installed: \`npx github:max-pantom/wish-kit viz <slug>\`
 Where a wish stands: \`/wish status\` or \`npx github:max-pantom/wish-kit status [slug]\`
+Several wishes in a row, one Accept, one at a time: \`/wish --thread <first>, then <second>\` (add \`--auto\` to skip the questions between steps)
+Retry until a condition holds: \`/wish --loop "until <condition>" <goal>\`. Carry on after a break: \`/wish resume\`
 
 ## Agent-specific setup
 - **Claude Code:** \`.claude/skills/wish/SKILL.md\` + \`.claude/commands/wish.md\` → invoke \`/wish <goal>\`

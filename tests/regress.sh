@@ -92,6 +92,19 @@ echo x >> "$t/st-w/bench/fast/run.sh"; (cd "$s" && $cli status fast > "$t/st.out
 check "status: says when a locked file changed" 'grep -q "CHANGED" "$t/st.out"'
 (cd "$s" && $cli status nope >/dev/null 2>&1); check "status: an unknown slug exits 2" '[ '$?' = 2 ]'
 
+# ---- status: a thread with a step done, one running and one waiting, and a loop
+h=$t/th; mkdir -p "$h/.wish/b"; (cd "$h" && git init -q)
+(cd "$h" && $cli status >/dev/null 2>&1); check "status: no thread and no wish exits 2" '[ '$?' = 2 ]'
+printf '{"title":"Roadmap","status":"%s","auto":true,"steps":[{"n":1,"slug":"a","goal":"faster export","status":"done","result":"900 → 80 ms"},{"n":2,"slug":"b","goal":"smaller bundle","status":"running","doneWhen":"size <= 200 KB"},{"n":3,"slug":"c","goal":"add --json","status":"waiting","doneWhen":"check passes"}]}' paused > "$h/.wish/thread.json"
+(cd "$h" && $cli status > "$t/th.out" 2>&1)
+check "status: lists the steps of a thread, even before the first wish has files" 'grep -q "Roadmap \[paused, auto\] 1 of 3 done" "$t/th.out" && grep -q "ok 1. faster export .*900 → 80 ms" "$t/th.out" && grep -q "running, done when size" "$t/th.out" && grep -q "3. add --json .*waiting" "$t/th.out" && grep -q "/wish resume" "$t/th.out"'
+printf '{"title":"B","slug":"b","unit":"KB","baseline":400,"status":"running","loop":{"until":"size < 200 KB","round":2,"maxRounds":5},"tries":[]}' > "$h/.wish/b/runs.json"
+(cd "$h" && $cli status > "$t/th.out" 2>&1)
+check "status: the thread comes first, then the current wish with its loop round" 'head -1 "$t/th.out" | grep -q "^thread: " && grep -q "wish b: B" "$t/th.out" && grep -q "until size < 200 KB, round 2 of 5" "$t/th.out"'
+(cd "$h" && $cli status b > "$t/th.out" 2>&1); check "status: a slug shows only that wish" '! grep -q "^thread" "$t/th.out" && grep -q "wish b: B" "$t/th.out"'
+printf '{"title":' > "$h/.wish/thread.json"; (cd "$h" && $cli status > "$t/th.out" 2>&1)
+check "status: a broken thread.json is reported and the wish still shows" 'grep -q "not valid JSON" "$t/th.out" && grep -q "wish b: B" "$t/th.out"'
+
 # ---- --global, in a fake home folder, with both installers
 for tool in bin sh; do
   h=$t/home_$tool; mkdir -p "$h/.agents/skills/wish" "$h/.cursor/skills" "$h/linked"; echo old > "$h/.agents/skills/wish/SKILL.md"
@@ -107,6 +120,7 @@ for tool in bin sh; do
   (HOME=$t/new_$tool; export HOME; mkdir -p "$HOME"; cd "$t" && $run --global >/dev/null 2>&1)
   check "global ($tool): with no copies yet, installs for Claude with its command" '[ -f "$t/new_$tool/.claude/skills/wish/SKILL.md" ] && [ -f "$t/new_$tool/.claude/commands/wish.md" ] && [ ! -d "$t/new_$tool/.agents" ]'
 done
+check "threads: every agent command points at the section, and it exists" 'grep -q "^## Threads and loops" "$kit/skills/wish/SKILL.md" && [ "$(cd "$kit" && grep -l "Threads and loops" .claude/commands/wish.md .cursor/commands/wish.md .github/prompts/wish.prompt.md .windsurf/workflows/wish.md | wc -l | tr -d " ")" = 4 ]'
 check "version: package.json and SKILL.md agree" 'grep -q "version: \"$($cli --version)\"" "$kit/skills/wish/SKILL.md" && grep -q "^Skill version: $($cli --version)$" "$kit/skills/wish/SKILL.md"'
 [ "$fail" = 0 ] && echo "all passed" || echo "FAILED"
 exit $fail
