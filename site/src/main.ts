@@ -6,6 +6,7 @@ import "@fontsource/commit-mono/700.css";
 import { animate } from "motion";
 import "./style.css";
 import { FIGS, frame } from "./figs";
+import { track } from "./signal";
 
 const root = document.documentElement;
 root.classList.add("js");
@@ -151,8 +152,9 @@ async function copyText(text: string): Promise<boolean> {
   const topBtn = $<HTMLButtonElement>("#copy-agents-top")!;
   const heroBtn = $<HTMLButtonElement>("#copy-agents-hero")!;
   const heroStatus = $("#copy-agents-status")!;
-  const handleCopy = async (btn: HTMLButtonElement) => {
+  const handleCopy = async (btn: HTMLButtonElement, from: string) => {
     const ok = await copyText(AGENT_PAGE_MD);
+    if (ok) track("agent_guide_copied", { from });
     const prev = btn.textContent;
     btn.textContent = ok ? "Copied for agents" : "Copy failed";
     heroStatus.textContent = ok ? "Copied Markdown guide for agents" : "Use /llms.txt to copy";
@@ -162,8 +164,8 @@ async function copyText(text: string): Promise<boolean> {
       heroStatus.textContent = "";
     }, 2000);
   };
-  topBtn.addEventListener("click", () => handleCopy(topBtn));
-  heroBtn.addEventListener("click", () => handleCopy(heroBtn));
+  topBtn.addEventListener("click", () => handleCopy(topBtn, "menu"));
+  heroBtn.addEventListener("click", () => handleCopy(heroBtn, "hero"));
 }
 
 /* ---------------------------------------------------------------- figures (scroll + tap on touch devices, original hover on desktop) */
@@ -667,7 +669,10 @@ const RESULT: Record<string, string> = {
     stacks.forEach((s) => s.classList.toggle("on", s.getAttribute("data-mode") === mode));
   };
   radios.forEach((r) => r.addEventListener("change", () => r.checked && render(r.value)));
-  $$<HTMLButtonElement>("[data-act]", actions).forEach((b) => b.addEventListener("click", () => (result.textContent = RESULT[b.dataset.act!])));
+  $$<HTMLButtonElement>("[data-act]", actions).forEach((b) => b.addEventListener("click", () => {
+    result.textContent = RESULT[b.dataset.act!];
+    if (b.dataset.act === "accept") track("wish_card_accepted", { mode: radios.find((r) => r.checked)!.value });
+  }));
   render("quick");
 }
 
@@ -746,9 +751,10 @@ const RESULT: Record<string, string> = {
 }
 
 /* ---------------------------------------------------------------- copy helper */
-function copier(button: HTMLElement, status: HTMLElement, getText: () => string) {
+function copier(button: HTMLElement, status: HTMLElement, getText: () => string, onCopied: () => void) {
   button.addEventListener("click", async () => {
     const ok = await copyText(getText());
+    if (ok) onCopied();
     status.textContent = ok ? "Copied" : "Select the text and copy";
     window.setTimeout(() => (status.textContent = ""), 1800);
   });
@@ -824,7 +830,11 @@ let renderAgentDoc = () => {};
 
   [...methods, ...agentBoxes, ...opts, ...modes, ...budgets, ...branches].forEach((i) => i.addEventListener("change", render));
   render();
-  copier($("#copy-install")!, $("#copy-status")!, () => current);
+  copier($("#copy-install")!, $("#copy-status")!, () => current, () =>
+    track("install_command_copied", {
+      method: installMethod,
+      agents: agentBoxes.filter((b) => b.checked).map((b) => b.dataset.agent!).join(",") || "default",
+    }));
 }
 
 /* ---------------------------------------------------------------- per-agent install & usage docs */
@@ -901,7 +911,8 @@ const AGENT_DOCS: Record<string, AgentDoc> = {
   renderAgentDoc = () => render(activeKey);
   radios.forEach((r) => r.addEventListener("change", () => r.checked && render(r.value)));
   render("claude");
-  copier($("#copy-agent-cmd")!, $("#copy-agent-status")!, () => currentCmd);
+  copier($("#copy-agent-cmd")!, $("#copy-agent-status")!, () => currentCmd, () =>
+    track("agent_install_copied", { agent: activeKey, method: installMethod }));
 }
 
 /* ---------------------------------------------------------------- repo defaults (.wish.json) */
@@ -932,5 +943,7 @@ const AGENT_DOCS: Record<string, AgentDoc> = {
   };
   [...cfg, ...typed].forEach((i) => i.addEventListener("change", render));
   render();
-  copier($("#copy-cfg")!, $("#copy-cfg-status")!, () => current || "# nothing to run: no .wish.json");
+  copier($("#copy-cfg")!, $("#copy-cfg-status")!, () => current || "# nothing to run: no .wish.json", () => {
+    if (current) track("config_command_copied", { mode: cfg.find((x) => x.checked)!.value });
+  });
 }

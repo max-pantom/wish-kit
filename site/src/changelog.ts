@@ -6,6 +6,7 @@ import "@fontsource/commit-mono/400.css";
 import "@fontsource/commit-mono/700.css";
 import "./style.css";
 import { FIGS, frame } from "./figs";
+import "./signal";
 
 const root = document.documentElement;
 root.classList.add("js");
